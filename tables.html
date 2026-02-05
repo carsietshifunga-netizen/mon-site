@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion Tables - Restaurant P2P</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🪑</text></svg>">
+    <style>
+        /* Styles spécifiques aux tables */
+        .salle-layout {
+            background: white;
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin: 2rem 0;
+            box-shadow: var(--shadow);
+            position: relative;
+            min-height: 600px;
+        }
+        
+        .table-circle {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            color: white;
+            font-weight: bold;
+        }
+        
+        .table-circle:hover {
+            transform: scale(1.1);
+            z-index: 10;
+        }
+        
+        .table-available {
+            background: linear-gradient(135deg, #16a34a, #22c55e);
+        }
+        
+        .table-occupied {
+            background: linear-gradient(135deg, #dc2626, #ef4444);
+        }
+        
+        .table-reserved {
+            background: linear-gradient(135deg, #f59e0b, #fbbf24);
+        }
+        
+        .table-dirty {
+            background: linear-gradient(135deg, #6b7280, #9ca3af);
+        }
+        
+        .table-info {
+            position: absolute;
+            background: white;
+            border-radius: var(--radius);
+            padding: 1rem;
+            box-shadow: var(--shadow-lg);
+            z-index: 100;
+            min-width: 200px;
+            display: none;
+        }
+        
+        .table-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin: 1.5rem 0;
+        }
+        
+        .table-actions {
+            display: flex;
+            gap: 1rem;
+            margin: 1.5rem 0;
+            flex-wrap: wrap;
+        }
+        
+        .reservation-form {
+            background: #f9fafb;
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            margin: 1.5rem 0;
+        }
+        
+        .time-slot {
+            display: inline-block;
+            padding: 0.5rem 1rem;
+            margin: 0.25rem;
+            border: 2px solid #e5e7eb;
+            border-radius: var(--radius);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .time-slot:hover {
+            background: #f3f4f6;
+        }
+        
+        .time-slot.selected {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        
+        .occupation-timeline {
+            background: white;
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            margin: 1.5rem 0;
+            box-shadow: var(--shadow);
+        }
+        
+        .timeline-bar {
+            height: 20px;
+            background: #e5e7eb;
+            border-radius: 10px;
+            margin: 1rem 0;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .timeline-segment {
+            position: absolute;
+            height: 100%;
+            border-radius: 10px;
+        }
+        
+        .segment-occupied {
+            background: var(--primary);
+        }
+        
+        .segment-reserved {
+            background: var(--accent);
+        }
+        
+        .segment-available {
+            background: var(--secondary);
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="index.html" class="logo">RestaurantP2P</a>
+            <div class="nav-links">
+                <a href="index.html">📊 Tableau de Bord</a>
+                <a href="menu.html">📋 Menu</a>
+                <a href="commandes.html">🛒 Commandes</a>
+                <a href="tables.html" class="active">🪑 Tables</a>
+                <a href="inventaire.html">📦 Inventaire</a>
+                <a href="statistiques.html">📈 Statistiques</a>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary btn-sm" onclick="openReservationModal()">
+                    📅 Nouvelle Réservation
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Contenu principal -->
+    <main class="container">
+        <!-- En-tête -->
+        <header class="mt-4 mb-4">
+            <h1>🪑 Gestion des Tables</h1>
+            <p class="text-muted">Organisez et suivez l'occupation de votre salle</p>
+        </header>
+
+        <!-- Statistiques tables -->
+        <div class="table-stats">
+            <div class="stat-card">
+                <div class="stat-label">Tables Total</div>
+                <div class="stat-value" id="totalTables">12</div>
+            </div>
+            <div class="stat-card green">
+                <div class="stat-label">Disponibles</div>
+                <div class="stat-value" id="availableTables">8</div>
+            </div>
+            <div class="stat-card orange">
+                <div class="stat-label">Occupées</div>
+                <div class="stat-value" id="occupiedTablesCount">3</div>
+            </div>
+            <div class="stat-card blue">
+                <div class="stat-label">Taux Occupation</div>
+                <div class="stat-value" id="occupationRate">25%</div>
+            </div>
+        </div>
+
+        <!-- Actions rapides -->
+        <div class="table-actions">
+            <button class="btn btn-primary" onclick="arrangeTables()">
+                🔄 Réorganiser Automatiquement
+            </button>
+            <button class="btn btn-secondary" onclick="markAllClean()">
+                🧹 Marquer Toutes Propres
+            </button>
+            <button class="btn btn-accent" onclick="printTablePlan()">
+                🖨️ Imprimer Plan
+            </button>
+            <button class="btn btn-outline" onclick="toggleView()">
+                👁️ Changer Vue
+            </button>
+        </div>
+
+        <!-- Plan de la salle -->
+        <div class="card">
+            <div class="card-header">
+                <h3>🏢 Plan de la Salle</h3>
+                <div>
+                    <span class="badge badge-success">🟢 Libre</span>
+                    <span class="badge badge-danger">🔴 Occupée</span>
+                    <span class="badge badge-warning">🟡 Réservée</span>
+                    <span class="badge badge-info">⚫ À Nettoyer</span>
+                </div>
+            </div>
+            <div class="salle-layout" id="salleLayout">
+                <!-- Les tables sont positionnées par JavaScript -->
+            </div>
+            <div class="text-center mt-3">
+                <small class="text-muted">
+                    Cliquez sur une table pour plus d'options • Glissez pour déplacer
+                </small>
+            </div>
+        </div>
+
+        <!-- Timeline d'occupation -->
+        <div class="occupation-timeline">
+            <h3>📅 Prévision d'Occupation</h3>
+            <div class="timeline-bar" id="timelineBar">
+                <!-- Segments ajoutés par JS -->
+            </div>
+            <div class="grid grid-4 text-center">
+                <div>
+                    <div class="stat-label">Matin</div>
+                    <div class="stat-value">30%</div>
+                </div>
+                <div>
+                    <div class="stat-label">Midi</div>
+                    <div class="stat-value">85%</div>
+                </div>
+                <div>
+                    <div class="stat-label">Soir</div>
+                    <div class="stat-value">95%</div>
+                </div>
+                <div>
+                    <div class="stat-label">Nuit</div>
+                    <div class="stat-value">10%</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Réservations du jour -->
+        <div class="card">
+            <div class="card-header">
+                <h3>📅 Réservations Aujourd'hui</h3>
+                <button class="btn btn-sm btn-primary" onclick="openReservationModal()">
+                    + Ajouter
+                </button>
+            </div>
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Heure</th>
+                            <th>Table</th>
+                            <th>Nom</th>
+                            <th>Couverts</th>
+                            <th>Contact</th>
+                            <th>Statut</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reservationsTable">
+                        <!-- Rempli par JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Groupe de tables -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h3>👥 Groupes & Événements</h3>
+            </div>
+            <div class="grid grid-3 gap-3 p-3">
+                <div class="text-center">
+                    <div class="stat-label">Tables Jointes</div>
+                    <div class="stat-value" id="joinedTables">0</div>
+                    <button class="btn btn-sm btn-outline mt-2" onclick="joinTables()">
+                        Joindre Tables
+                    </button>
+                </div>
+                <div class="text-center">
+                    <div class="stat-label">Événements</div>
+                    <div class="stat-value" id="eventsToday">2</div>
+                    <button class="btn btn-sm btn-outline mt-2" onclick="addEvent()">
+                        + Événement
+                    </button>
+                </div>
+                <div class="text-center">
+                    <div class="stat-label">Couverts Max</div>
+                    <div class="stat-value" id="maxCovers">48</div>
+                    <button class="btn btn-sm btn-outline mt-2" onclick="optimizeLayout()">
+                        Optimiser
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal réservation -->
+    <div class="modal-overlay" id="reservationModal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>📅 Nouvelle Réservation</h3>
+                <button class="btn-close" onclick="closeReservationModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <form id="reservationForm">
+                    <div class="grid grid-2 gap-3">
+                        <div class="form-group">
+                            <label class="form-label">Nom du Client *</label>
+                            <input type="text" class="form-control" id="clientName" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Téléphone *</label>
+                            <input type="tel" class="form-control" id="clientPhone" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Date *</label>
+                            <input type="date" class="form-control" id="reservationDate" 
+                                   value="${new Date().toISOString().split('T')[0]}" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Heure *</label>
+                            <select class="form-control" id="reservationTime" required>
+                                <option value="12:00">12:00</option>
+                                <option value="12:30">12:30</option>
+                                <option value="13:00">13:00</option>
+                                <option value="19:00">19:00</option>
+                                <option value="19:30">19:30</option>
+                                <option value="20:00">20:00</option>
+                                <option value="20:30">20:30</option>
+                                <option value="21:00">21:00</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Nombre de Personnes *</label>
+                            <input type="number" class="form-control" id="partySize" 
+                                   min="1" max="20" value="2" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Table(s) Suggérée(s)</label>
+                            <div id="suggestedTables">
+                                <!-- Suggestions chargées par JS -->
+                            </div>
+                        </div>
+                        <div class="form-group col-span-2">
+                            <label class="form-label">Notes Spéciales</label>
+                            <textarea class="form-control" id="reservationNotes" rows="3"></textarea>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeReservationModal()">
+                    Annuler
+                </button>
+                <button class="btn btn-primary" onclick="saveReservation()">
+                    Confirmer Réservation
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Info bulle table -->
+    <div class="table-info" id="tableInfo">
+        <!-- Contenu chargé dynamiquement -->
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="footer-section">
+                <h3>🪑 Gestion Salle</h3>
+                <p>Optimisez l'occupation de vos tables</p>
+            </div>
+            <div class="footer-section">
+                <h3>Capacité</h3>
+                <p id="currentCapacity">Capacité actuelle: 24/48</p>
+                <p id="optimalLayout">Configuration optimale: ✅</p>
+            </div>
+            <div class="footer-section">
+                <h3>Rotation</h3>
+                <p>Taux rotation/jour: <span id="turnoverRate">2.5</span></p>
+                <p>Temps moyen/table: <span id="avgTableTime">75min</span></p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>© 2024 RestaurantP2P • Module Tables</p>
+            <p>Mode: <span id="tableMode">Interactif</span></p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="script.js"></script>
+    <script>
+        // Système de gestion des tables
+        let tables = [];
+        let reservations = [];
+        let selectedTable = null;
+        let isDragging = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🪑 Module Tables chargé');
+            loadTables();
+            loadReservations();
+            renderSalleLayout();
+            updateTableStats();
+            renderReservations();
+            updateCapacityInfo();
+        });
+        
+        function loadTables() {
+            const savedTables = localStorage.getItem('restaurant_tables');
+            if (savedTables) {
+                tables = JSON.parse(savedTables);
+            } else {
+                // Configuration par défaut des tables
+                tables = [
+                    // Rangée 1
+                    { id: 1, x: 50, y: 50, seats: 2, status: 'available', orderId: null },
+                    { id: 2, x: 150, y: 50, seats: 2, status: 'available', orderId: null },
+                    { id: 3, x: 250, y: 50, seats: 4, status: 'available', orderId: null },
+                    { id: 4, x: 350, y: 50, seats: 4, status: 'available', orderId: null },
+                    
+                    // Rangée 2
+                    { id: 5, x: 50, y: 150, seats: 2, status: 'occupied', orderId: 1001 },
+                    { id: 6, x: 150, y: 150, seats: 6, status: 'reserved', orderId: null },
+                    { id: 7, x: 250, y: 150, seats: 4, status: 'available', orderId: null },
+                    { id: 8, x: 350, y: 150, seats: 4, status: 'occupied', orderId: 1002 },
+                    
+                    // Rangée 3
+                    { id: 9, x: 50, y: 250, seats: 2, status: 'dirty', orderId: null },
+                    { id: 10, x: 150, y: 250, seats: 4, status: 'available', orderId: null },
+                    { id: 11, x: 250, y: 250, seats: 8, status: 'reserved', orderId: null },
+                    { id: 12, x: 350, y: 250, seats: 4, status: 'occupied', orderId: 1003 }
+                ];
+                saveTables();
+            }
+        }
+        
+        function loadReservations() {
+            const savedReservations = localStorage.getItem('restaurant_reservations');
+            if (savedReservations) {
+                reservations = JSON.parse(savedReservations);
+            } else {
+                // Réservations par défaut
+                const today = new Date().toISOString().split('T')[0];
+                reservations = [
+                    {
+                        id: 1,
+                        clientName: "Dupont",
+                        phone: "06 12 34 56 78",
+                        date: today,
+                        time: "19:30",
+                        partySize: 4,
+                        tableId: 6,
+                        notes: "Anniversaire",
+                        status: "confirmed"
+                    },
+                    {
+                        id: 2,
+                        clientName: "Martin",
+                        phone: "06 98 76 54 32",
+                        date: today,
+                        time: "20:00",
+                        partySize: 2,
+                        tableId: 1,
+                        notes: "",
+                        status: "confirmed"
+                    },
+                    {
+                        id: 3,
+                        clientName: "Bernard",
+                        phone: "06 11 22 33 44",
+                        date: today,
+                        time: "21:00",
+                        partySize: 8,
+                        tableId: 11,
+                        notes: "Dîner d'affaires",
+                        status: "pending"
+                    }
+                ];
+                saveReservations();
+            }
+        }
+        
+        function saveTables() {
+            localStorage.setItem('restaurant_tables', JSON.stringify(tables));
+        }
+        
+        function saveReservations() {
+            localStorage.setItem('restaurant_reservations', JSON.stringify(reservations));
+        }
+        
+        function renderSalleLayout() {
+            const layout = document.getElementById('salleLayout');
+            layout.innerHTML = '';
+            
+            // Ajouter chaque table
+            tables.forEach(table => {
+                const tableDiv = document.createElement('div');
+                tableDiv.className = `table-circle table-${table.status}`;
+                tableDiv.id = `table-${table.id}`;
+                tableDiv.style.left = `${table.x}px`;
+                tableDiv.style.top = `${table.y}px`;
+                tableDiv.title = `Table ${table.id} - ${table.seats} couverts`;
+                
+                // Contenu de la table
+                tableDiv.innerHTML = `
+                    <div style="font-size: 1.2em;">${table.id}</div>
+                    <div style="font-size: 0.8em;">${table.seats} 🪑</div>
+                    ${table.orderId ? `<div style="font-size: 0.7em;">#${table.orderId}</div>` : ''}
+                `;
+                
+                // Événements
+                tableDiv.addEventListener('click', (e) => showTableInfo(table.id, e));
+                tableDiv.addEventListener('mousedown', (e) => startDrag(table.id, e));
+                
+                layout.appendChild(tableDiv);
+            });
+            
+            // Ajouter les zones de la salle
+            addSalleElements();
+        }
+        
+        function addSalleElements() {
+            const layout = document.getElementById('salleLayout');
+            
+            // Entrée
+            const entrance = document.createElement('div');
+            entrance.style.cssText = `
+                position: absolute; left: 400px; top: 150px;
+                width: 80px; height: 120px; background: #f3f4f6;
+                border: 2px dashed #9ca3af; border-radius: 8px;
+                display: flex; justify-content: center; align-items: center;
+                font-weight: bold; color: #6b7280;
+            `;
+            entrance.textContent = "🚪 Entrée";
+            layout.appendChild(entrance);
+            
+            // Cuisine
+            const kitchen = document.createElement('div');
+            kitchen.style.cssText = `
+                position: absolute; left: 50px; top: 350px;
+                width: 350px; height: 60px; background: #fee2e2;
+                border: 2px solid #dc2626; border-radius: 8px;
+                display: flex; justify-content: center; align-items: center;
+                font-weight: bold; color: #991b1b;
+            `;
+            kitchen.textContent = "👨‍🍳 Cuisine";
+            layout.appendChild(kitchen);
+            
+            // Bar
+            const bar = document.createElement('div');
+            bar.style.cssText = `
+                position: absolute; left: 420px; top: 300px;
+                width: 60px; height: 200px; background: #dbeafe;
+                border: 2px solid #3b82f6; border-radius: 8px;
+                display: flex; justify-content: center; align-items: center;
+                font-weight: bold; color: #1e40af;
+                writing-mode: vertical-rl; text-orientation: mixed;
+            `;
+            bar.textContent = "🍷 Bar";
+            layout.appendChild(bar);
+        }
+        
+        function showTableInfo(tableId, event) {
+            const table = tables.find(t => t.id === tableId);
+            if (!table) return;
+            
+            const infoDiv = document.getElementById('tableInfo');
+            infoDiv.style.left = `${event.pageX + 10}px`;
+            infoDiv.style.top = `${event.pageY + 10}px`;
+            
+            // Statut texte
+            const statusText = {
+                'available': '🟢 Disponible',
+                'occupied': '🔴 Occupée',
+                'reserved': '🟡 Réservée',
+                'dirty': '⚫ À Nettoyer'
+            }[table.status];
+            
+            // Commandes associées
+            let orderInfo = '';
+            if (table.orderId) {
+                const orders = JSON.parse(localStorage.getItem('restaurant_orders') || '[]');
+                const order = orders.find(o => o.id === table.orderId);
+                if (order) {
+                    orderInfo = `
+                        <p><strong>Commande:</strong> #${order.id}</p>
+                        <p><strong>Total:</strong> ${order.total.toFixed(2)} €</p>
+                        <p><strong>Depuis:</strong> ${Math.floor((new Date() - new Date(order.timestamp)) / 60000)} min</p>
+                    `;
+                }
+            }
+            
+            // Réservations
+            const tableReservations = reservations.filter(r => r.tableId === table.id);
+            let reservationInfo = '';
+            if (tableReservations.length > 0) {
+                reservationInfo = '<p><strong>Réservations:</strong></p>';
+                tableReservations.forEach(res => {
+                    reservationInfo += `<p>• ${res.time} - ${res.clientName} (${res.partySize} pers)</p>`;
+                });
+            }
+            
+            infoDiv.innerHTML = `
+                <h4>Table ${table.id}</h4>
+                <p><strong>Statut:</strong> ${statusText}</p>
+                <p><strong>Couverts:</strong> ${table.seats}</p>
+                ${orderInfo}
+                ${reservationInfo}
+                <div class="grid grid-2 gap-2 mt-3">
+                    <button class="btn btn-sm btn-primary" onclick="changeTableStatus(${table.id}, 'occupied')">
+                        Occuper
+                    </button>
+                    <button class="btn btn-sm btn-secondary" onclick="changeTableStatus(${table.id}, 'available')">
+                        Libérer
+                    </button>
+                    <button class="btn btn-sm btn-accent" onclick="reserveTable(${table.id})">
+                        Réserver
+                    </button>
+                    <button class="btn btn-sm btn-outline" onclick="moveTablePrompt(${table.id})">
+                        Déplacer
+                    </button>
+                </div>
+            `;
+            
+            infoDiv.style.display = 'block';
+            
+            // Fermer l'info bulle en cliquant ailleurs
+            setTimeout(() => {
+                document.addEventListener('click', function closeInfo(e) {
+                    if (!infoDiv.contains(e.target) && !event.target.closest('.table-circle')) {
+                        infoDiv.style.display = 'none';
+                        document.removeEventListener('click', closeInfo);
+                    }
+                });
+            }, 100);
+        }
+        
+        function startDrag(tableId, event) {
+            selectedTable = tableId;
+            isDragging = true;
+            dragStartX = event.clientX;
+            dragStartY = event.clientY;
+            
+            const tableDiv = document.getElementById(`table-${tableId}`);
+            tableDiv.style.cursor = 'grabbing';
+            tableDiv.style.zIndex = '100';
+            
+            document.addEventListener('mousemove', dragTable);
+            document.addEventListener('mouseup', stopDrag);
+        }
+        
+        function dragTable(event) {
+            if (!isDragging || !selectedTable) return;
+            
+            const table = tables.find(t => t.id === selectedTable);
+            if (!table) return;
+            
+            const deltaX = event.clientX - dragStartX;
+            const deltaY = event.clientY - dragStartY;
+            
+            table.x += deltaX;
+            table.y += deltaY;
+            
+            // Limites de la salle
+            table.x = Math.max(20, Math.min(480, table.x));
+            table.y = Math.max(20, Math.min(320, table.y));
+            
+            const tableDiv = document.getElementById(`table-${selectedTable}`);
+            tableDiv.style.left = `${table.x}px`;
+            tableDiv.style.top = `${table.y}px`;
+            
+            dragStartX = event.clientX;
+            dragStartY = event.clientY;
+        }
+        
+        function stopDrag() {
+            if (isDragging && selectedTable) {
+                saveTables();
+                
+                const tableDiv = document.getElementById(`table-${selectedTable}`);
+                tableDiv.style.cursor = 'pointer';
+                tableDiv.style.zIndex = '1';
+            }
+            
+            isDragging = false;
+            selectedTable = null;
+            
+            document.removeEventListener('mousemove', dragTable);
+            document.removeEventListener('mouseup', stopDrag);
+        }
+        
+        function changeTableStatus(tableId, newStatus) {
+            const table = tables.find(t => t.id === tableId);
+            if (!table) return;
+            
+            table.status = newStatus;
+            
+            // Si on libère une table, supprimer l'ID de commande
+            if (newStatus === 'available' || newStatus === 'dirty') {
+                table.orderId = null;
+            }
+            
+            saveTables();
+            renderSalleLayout();
+            updateTableStats();
+            
+            document.getElementById('tableInfo').style.display = 'none';
+            
+            alert(`Table ${tableId} maintenant: ${newStatus}`);
+        }
+        
+        function reserveTable(tableId) {
+            const table = tables.find(t => t.id === tableId);
+            if (!table) return;
+            
+            if (table.status === 'occupied') {
+                alert('Cette table est actuellement occupée!');
+                return;
+            }
+            
+            openReservationModal(tableId);
+        }
+        
+        function updateTableStats() {
+            const total = tables.length;
+            const available = tables.filter(t => t.status === 'available').length;
+            const occupied = tables.filter(t => t.status === 'occupied').length;
+            const rate = total > 0 ? Math.round((occupied / total) * 100) : 0;
+            
+            document.getElementById('totalTables').textContent = total;
+            document.getElementById('availableTables').textContent = available;
+            document.getElementById('occupiedTablesCount').textContent = occupied;
+            document.getElementById('occupationRate').textContent = rate + '%';
+            
+            // Mettre à jour la timeline
+            updateTimeline();
+        }
+        
+        function updateTimeline() {
+            const timeline = document.getElementById('timelineBar');
+            timeline.innerHTML = '';
+            
+            // Simuler l'occupation sur la journée
+            const segments = [
+                { start: 0, end: 30, status: 'available', label: 'Matin' },
+                { start: 30, end: 85, status: 'occupied', label: 'Midi' },
+                { start: 85, end: 95, status: 'reserved', label: 'Soir' },
+                { start: 95, end: 100, status: 'available', label: 'Nuit' }
+            ];
+            
+            segments.forEach(segment => {
+                const width = segment.end - segment.start;
+                const segmentDiv = document.createElement('div');
+                segmentDiv.className = `timeline-segment segment-${segment.status}`;
+                segmentDiv.style.left = `${segment.start}%`;
+                segmentDiv.style.width = `${width}%`;
+                segmentDiv.title = `${segment.label}: ${width}%`;
+                timeline.appendChild(segmentDiv);
+            });
+        }
+        
+        function renderReservations() {
+            const today = new Date().toISOString().split('T')[0];
+            const todayReservations = reservations.filter(r => r.date === today);
+            const container = document.getElementById('reservationsTable');
+            
+            if (todayReservations.length === 0) {
+                container.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="text-center text-muted">
+                            Aucune réservation aujourd'hui
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            container.innerHTML = todayReservations.map(res => `
+                <tr>
+                    <td>${res.time}</td>
+                    <td>${res.tableId ? `Table ${res.tableId}` : 'À assigner'}</td>
+                    <td>${res.clientName}</td>
+                    <td>${res.partySize}</td>
+                    <td>${res.phone}</td>
+                    <td>
+                        <span class="badge ${res.status === 'confirmed' ? 'badge-success' : 'badge-warning'}">
+                            ${res.status === 'confirmed' ? 'Confirmée' : 'En attente'}
+                        </span>
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-outline" onclick="editReservation(${res.id})">
+                            ✏️
+                        </button>
+                        <button class="btn btn-sm btn-outline" onclick="cancelReservation(${res.id})">
+                            ❌
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        function openReservationModal(preSelectedTable = null) {
+            const modal = document.getElementById('reservationModal');
+            const form = document.getElementById('reservationForm');
+            
+            form.reset();
+            
+            if (preSelectedTable) {
+                // Pré-sélectionner la table
+                const table = tables.find(t => t.id === preSelectedTable);
+                if (table) {
+                    const suggestedDiv = document.getElementById('suggestedTables');
+                    suggestedDiv.innerHTML = `
+                        <div class="alert alert-info">
+                            Table ${table.id} suggérée (${table.seats} couverts)
+                            <button type="button" class="btn btn-sm btn-primary" 
+                                    onclick="assignTableToReservation(${table.id})">
+                                Assigner
+                            </button>
+                        </div>
+                    `;
+                }
+            }
+            
+            modal.style.display = 'flex';
+        }
+        
+        function closeReservationModal() {
+            document.getElementById('reservationModal').style.display = 'none';
+        }
+        
+        function assignTableToReservation(tableId) {
+            // À implémenter: assigner la table à la réservation
+            alert(`Table ${tableId} assignée à la réservation`);
+        }
+        
+        function saveReservation() {
+            const form = document.getElementById('reservationForm');
+            if (!form.checkValidity()) {
+                alert('Veuillez remplir tous les champs obligatoires');
+                return;
+            }
+            
+            const newReservation = {
+                id: reservations.length > 0 ? Math.max(...reservations.map(r => r.id)) + 1 : 1,
+                clientName: document.getElementById('clientName').value,
+                phone: document.getElementById('clientPhone').value,
+                date: document.getElementById('reservationDate').value,
+                time: document.getElementById('reservationTime').value,
+                partySize: parseInt(document.getElementById('partySize').value),
+                tableId: null, // À assigner automatiquement
+                notes: document.getElementById('reservationNotes').value,
+                status: "confirmed"
+            };
+            
+            // Trouver une table appropriée
+            const suitableTable = findSuitableTable(newReservation.partySize, newReservation.date, newReservation.time);
+            if (suitableTable) {
+                newReservation.tableId = suitableTable.id;
+                suitableTable.status = 'reserved';
+                saveTables();
+            }
+            
+            reservations.push(newReservation);
+            saveReservations();
+            
+            renderReservations();
+            renderSalleLayout();
+            updateTableStats();
+            closeReservationModal();
+            
+            alert(`Réservation confirmée pour ${newReservation.clientName} à ${newReservation.time}`);
+        }
+        
+        function findSuitableTable(partySize, date, time) {
+            // Algorithme simple de recherche de table
+            const availableTables = tables.filter(t => 
+                t.status === 'available' && 
+                t.seats >= partySize
+            );
+            
+            if (availableTables.length > 0) {
+                // Prendre la table avec le nombre de couverts le plus proche
+                return availableTables.reduce((best, current) => {
+                    const bestDiff = Math.abs(best.seats - partySize);
+                    const currentDiff = Math.abs(current.seats - partySize);
+                    return currentDiff < bestDiff ? current : best;
+                });
+            }
+            
+            return null;
+        }
+        
+        function editReservation(reservationId) {
+            const reservation = reservations.find(r => r.id === reservationId);
+            if (!reservation) return;
+            
+            alert(`Édition de la réservation #${reservationId} - À implémenter`);
+            // À compléter: formulaire d'édition
+        }
+        
+        function cancelReservation(reservationId) {
+            if (!confirm('Annuler cette réservation ?')) return;
+            
+            const reservation = reservations.find(r => r.id === reservationId);
+            if (reservation && reservation.tableId) {
+                // Libérer la table
+                const table = tables.find(t => t.id === reservation.tableId);
+                if (table && table.status === 'reserved') {
+                    table.status = 'available';
+                    saveTables();
+                }
+            }
+            
+            reservations = reservations.filter(r => r.id !== reservationId);
+            saveReservations();
+            
+            renderReservations();
+            renderSalleLayout();
+            updateTableStats();
+            
+            alert('Réservation annulée');
+        }
+        
+        function arrangeTables() {
+            // Réorganiser les tables automatiquement
+            tables.forEach((table, index) => {
+                const row = Math.floor(index / 4);
+                const col = index % 4;
+                table.x = 50 + (col * 100);
+                table.y = 50 + (row * 100);
+            });
+            
+            saveTables();
+            renderSalleLayout();
+            alert('Tables réorganisées automatiquement');
+        }
+        
+        function markAllClean() {
+            tables.forEach(table => {
+                if (table.status === 'dirty') {
+                    table.status = 'available';
+                }
+            });
+            
+            saveTables();
+            renderSalleLayout();
+            updateTableStats();
+            alert('Toutes les tables marquées comme propres');
+        }
+        
+        function printTablePlan() {
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(`
+                <html>
+                <head>
+                    <title>Plan de Salle - RestaurantP2P</title>
+                    <style>
+                        body { font-family: Arial, sans-serif; padding: 20px; }
+                        .plan { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+                        .table-print { padding: 15px; border-radius: 10px; text-align: center; color: white; }
+                        .available { background: #16a34a; }
+                        .occupied { background: #dc2626; }
+                        .reserved { background: #f59e0b; }
+                        .dirty { background: #6b7280; }
+                    </style>
+                </head>
+                <body>
+                    <h1>Plan de Salle - ${new Date().toLocaleDateString('fr-FR')}</h1>
+                    <div class="plan">
+                        ${tables.map(table => `
+                            <div class="table-print ${table.status}">
+                                <h3>Table ${table.id}</h3>
+                                <p>${table.seats} couverts</p>
+                                <p>${table.status === 'available' ? 'Libre' : 
+                                    table.status === 'occupied' ? 'Occupée' : 
+                                    table.status === 'reserved' ? 'Réservée' : 'À nettoyer'}</p>
+                                ${table.orderId ? `<p>Commande #${table.orderId}</p>` : ''}
+                            </div>
+                        `).join('')}
+                    </div>
+                    <p style="margin-top: 30px; font-size: 12px; color: #666;">
+                        Généré par RestaurantP2P - ${new Date().toLocaleString('fr-FR')}
+                    </p>
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+            printWindow.print();
+        }
+        
+        function toggleView() {
+            const layout = document.getElementById('salleLayout');
+            const modeElement = document.getElementById('tableMode');
+            
+            if (layout.style.backgroundImage) {
+                // Passer à la vue normale
+                layout.style.backgroundImage = '';
+                layout.style.background = 'white';
+                modeElement.textContent = 'Interactif';
+            } else {
+                // Passer à la vue schéma
+                layout.style.backgroundImage = 'linear-gradient(45deg, #f3f4f6 25%, transparent 25%), linear-gradient(-45deg, #f3f4f6 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #f3f4f6 75%), linear-gradient(-45deg, transparent 75%, #f3f4f6 75%)';
+                layout.style.backgroundSize = '20px 20px';
+                layout.style.backgroundPosition = '0 0, 0 10px, 10px -10px, -10px 0px';
+                modeElement.textContent = 'Schéma';
+            }
+        }
+        
+        function updateCapacityInfo() {
+            const totalSeats = tables.reduce((sum, table) => sum + table.seats, 0);
+            const occupiedSeats = tables
+                .filter(t => t.status === 'occupied')
+                .reduce((sum, table) => sum + table.seats, 0);
+            
+            document.getElementById('currentCapacity').textContent = 
+                `Capacité actuelle: ${occupiedSeats}/${totalSeats}`;
+            
+            document.getElementById('joinedTables').textContent = 
+                tables.filter(t => t.joinedWith).length / 2 || 0;
+            
+            document.getElementById('eventsToday').textContent = 
+                reservations.filter(r => r.notes.includes('événement') || r.notes.includes('Événement')).length;
+            
+            document.getElementById('maxCovers').textContent = totalSeats;
+            
+            // Calculer le taux de rotation (simulé)
+            const turnover = (occupiedSeats / totalSeats) * 2.5;
+            document.getElementById('turnoverRate').textContent = turnover.toFixed(1);
+            
+            // Temps moyen par table (simulé)
+            document.getElementById('avgTableTime').textContent = '75min';
+        }
+        
+        function joinTables() {
+            alert('Fonction de jonction de tables à implémenter');
+            // À compléter: permettre de joindre des tables côte à côte
+        }
+        
+        function addEvent() {
+            alert('Fonction d\'ajout d\'événement à implémenter');
+            // À compléter: formulaire pour événements spéciaux
+        }
+        
+        function optimizeLayout() {
+            alert('Optimisation de la disposition des tables...');
+            // À compléter: algorithme d'optimisation
+        }
+        
+        function moveTablePrompt(tableId) {
+            const newX = prompt('Nouvelle position X (0-500):', '100');
+            const newY = prompt('Nouvelle position Y (0-400):', '100');
+            
+            if (newX && newY) {
+                const table = tables.find(t => t.id === tableId);
+                if (table) {
+                    table.x = parseInt(newX);
+                    table.y = parseInt(newY);
+                    saveTables();
+                    renderSalleLayout();
+                    alert(`Table ${tableId} déplacée`);
+                }
+            }
+            
+            document.getElementById('tableInfo').style.display = 'none';
+        }
+    </script>
+</body>
+</html>

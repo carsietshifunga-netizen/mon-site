@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tableau de Bord - Restaurant P2P</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍽️</text></svg>">
+</head>
+<body>
+    <!-- Navigation actuelle -->
+<nav class="navbar">
+    <div class="nav-container">
+        <a href="index.html" class="logo">
+            <span class="logo-icon">🍽️</span>
+            RestaurantP2P
+        </a>
+        <div class="nav-links">
+            <!-- Liens existants -->
+            <a href="index.html" class="active">📊 Tableau de Bord</a>
+            <a href="menu.html">📋 Menu</a>
+            <a href="commandes.html">🛒 Commandes</a>
+            <a href="tables.html">🪑 Tables</a>
+            <a href="inventaire.html">📦 Inventaire</a>
+            <a href="statistiques.html">📈 Statistiques</a>
+            <!-- ↑ Jusqu'ici c'est votre code actuel ↑ -->
+            
+            <!-- ↓ AJOUTEZ CETTE LIGNE APRÈS ↓ -->
+            <a href="#" onclick="openShareModal(); return false;" class="share-nav-link">
+                <span class="nav-icon">📤</span>
+                <span class="nav-text">Partager</span>
+            </a>
+        </div>
+        <div class="time-display" id="currentTime">00:00</div>
+    </div>
+</nav>
+    <!-- Bannière avec image de restaurant -->
+    <div class="restaurant-banner">
+        <div class="banner-overlay">
+            <div class="banner-content">
+                <h1>Gérez Votre Restaurant avec Élégance</h1>
+                <p>Système de gestion décentralisé pour établissements gastronomiques</p>
+                <div class="banner-stats">
+                    <div class="banner-stat">
+                        <span class="banner-stat-value" id="bannerOrders">0</span>
+                        <span class="banner-stat-label">Commandes aujourd'hui</span>
+                    </div>
+                    <div class="banner-stat">
+                        <span class="banner-stat-value" id="bannerRevenue">0€</span>
+                        <span class="banner-stat-label">Chiffre d'affaires</span>
+                    </div>
+                    <div class="banner-stat">
+                        <span class="banner-stat-value" id="bannerSatisfaction">0%</span>
+                        <span class="banner-stat-label">Satisfaction clients</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenu principal -->
+    <main class="container">
+        <!-- En-tête -->
+        <header class="mt-4 mb-4">
+            <h1>🍽️ Tableau de Bord</h1>
+            <p class="text-muted">Aperçu en temps réel de votre restaurant</p>
+        </header>
+
+        <!-- Alertes urgentes -->
+        <div class="alert alert-danger fade-in" id="urgentAlerts">
+            <div class="alert-header">
+                <strong>⚠️ Alertes Urgentes :</strong>
+                <span class="alert-timer" id="alertTimer">Mise à jour il y a 5 min</span>
+            </div>
+            <div class="alert-content">
+                <span id="alertContent">Chargement des alertes...</span>
+                <button class="btn-alert-refresh" onclick="refreshAlerts()">🔄 Actualiser</button>
+            </div>
+        </div>
+
+        <!-- Widgets statistiques -->
+        <div class="stats-container">
+            <div class="stat-card fade-in">
+                <div class="stat-icon">💰</div>
+                <div class="stat-label">Chiffre d'Affaires</div>
+                <div class="stat-value" id="caToday">0 €</div>
+                <div class="stat-sub">Aujourd'hui</div>
+                <div class="stat-trend positive">+12.5%</div>
+            </div>
+            
+            <div class="stat-card green fade-in">
+                <div class="stat-icon">📋</div>
+                <div class="stat-label">Commandes Actives</div>
+                <div class="stat-value" id="activeOrders">0</div>
+                <div class="stat-sub">En cours de préparation</div>
+                <div class="stat-trend neutral">Stable</div>
+            </div>
+            
+            <div class="stat-card orange fade-in">
+                <div class="stat-icon">🪑</div>
+                <div class="stat-label">Tables Occupées</div>
+                <div class="stat-value" id="occupiedTables">0/12</div>
+                <div class="stat-sub">Taux d'occupation salle</div>
+                <div class="stat-trend positive">+8.3%</div>
+            </div>
+            
+            <div class="stat-card blue fade-in">
+                <div class="stat-icon">⏱️</div>
+                <div class="stat-label">Temps Moyen Service</div>
+                <div class="stat-value" id="avgServiceTime">0min</div>
+                <div class="stat-sub">Performance service</div>
+                <div class="stat-trend negative">-5.2%</div>
+            </div>
+        </div>
+
+        <!-- Grille principale -->
+        <div class="grid grid-2 mt-4">
+            <!-- Commandes en attente -->
+            <div class="card fade-in">
+                <div class="card-header">
+                    <h3>🕐 Commandes en Attente</h3>
+                    <div class="header-actions">
+                        <span class="badge badge-danger" id="pendingCount">0</span>
+                        <button class="btn-icon" onclick="refreshOrders()" title="Actualiser">↻</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="pendingOrdersList">
+                        <p class="text-center text-muted">Aucune commande en attente</p>
+                    </div>
+                </div>
+                <div class="text-center mt-2">
+                    <a href="commandes.html" class="btn btn-primary btn-sm">Voir toutes les commandes</a>
+                </div>
+            </div>
+
+            <!-- Tables status -->
+            <div class="card fade-in">
+                <div class="card-header">
+                    <h3>🪑 État des Tables</h3>
+                    <div class="header-actions">
+                        <span class="badge badge-info" id="tablesSummary">0/12</span>
+                        <button class="btn-icon" onclick="refreshTables()" title="Actualiser">↻</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="table-grid" id="tablesPreview">
+                        <!-- Tables chargées par JS -->
+                    </div>
+                </div>
+                <div class="text-center mt-2">
+                    <a href="tables.html" class="btn btn-secondary btn-sm">Gérer les tables</a>
+                </div>
+            </div>
+
+            <!-- Stocks bas -->
+            <div class="card fade-in">
+                <div class="card-header">
+                    <h3>⚠️ Stocks à Reapprovisionner</h3>
+                    <div class="header-actions">
+                        <span class="badge badge-warning" id="lowStockCount">0</span>
+                        <button class="btn-icon" onclick="refreshStocks()" title="Actualiser">↻</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="lowStockList">
+                        <p class="text-center text-muted">Tous les stocks sont bons</p>
+                    </div>
+                </div>
+                <div class="text-center mt-2">
+                    <a href="inventaire.html" class="btn btn-accent btn-sm">Voir l'inventaire</a>
+                </div>
+            </div>
+
+            <!-- Plats populaires -->
+            <div class="card fade-in">
+                <div class="card-header">
+                    <h3>🔥 Plats Populaires du Jour</h3>
+                    <div class="header-actions">
+                        <span class="badge badge-success">Top 3</span>
+                        <button class="btn-icon" onclick="refreshPopular()" title="Actualiser">↻</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="popularDishes">
+                        <p class="text-center text-muted">Aucune vente aujourd'hui</p>
+                    </div>
+                </div>
+                <div class="text-center mt-2">
+                    <a href="statistiques.html" class="btn btn-outline btn-sm">Voir les statistiques</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Actions rapides -->
+        <div class="card mt-4 fade-in quick-actions-card">
+            <div class="card-header">
+                <h3>⚡ Actions Rapides</h3>
+                <span class="badge badge-primary">Accès direct</span>
+            </div>
+            <div class="grid grid-4 text-center mt-3">
+                <button class="btn-action" onclick="openQuickOrder()">
+                    <div class="btn-icon-large">✏️</div>
+                    <div class="btn-label">Nouvelle Commande</div>
+                </button>
+                <button class="btn-action" onclick="openTableManager()">
+                    <div class="btn-icon-large">🪑</div>
+                    <div class="btn-label">Gérer Tables</div>
+                </button>
+                <button class="btn-action" onclick="openStockCheck()">
+                    <div class="btn-icon-large">📦</div>
+                    <div class="btn-label">Vérifier Stocks</div>
+                </button>
+                <button class="btn-action" onclick="printDailyReport()">
+                    <div class="btn-icon-large">🖨️</div>
+                    <div class="btn-label">Imprimer Rapport</div>
+                </button>
+            </div>
+        </div>
+
+        <!-- Météo du service -->
+        <div class="card mt-4 fade-in service-weather-card">
+            <div class="card-header">
+                <h3>🌡️ Météo du Service</h3>
+                <div class="weather-status">
+                    <span id="serviceWeather">🌤️ Calme</span>
+                    <span class="weather-time" id="weatherTime">En temps réel</span>
+                </div>
+            </div>
+            <div class="grid grid-3 text-center">
+                <div>
+                    <div class="stat-label">Heure de Pointe</div>
+                    <div class="stat-value">19:30</div>
+                    <div class="stat-sub">Prochain pic</div>
+                </div>
+                <div>
+                    <div class="stat-label">Temps Moyen Repas</div>
+                    <div class="stat-value" id="avgMealTime">45min</div>
+                    <div class="stat-sub">Moyenne journalière</div>
+                </div>
+                <div>
+                    <div class="stat-label">Satisfaction Clients</div>
+                    <div class="stat-value" id="satisfaction">92%</div>
+                    <div class="stat-sub">Note moyenne</div>
+                </div>
+            </div>
+            <div class="weather-forecast">
+                <div class="forecast-label">Prévision service soir :</div>
+                <div class="forecast-value">🔥 Très chargé (85%)</div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="footer-section">
+                <h3>🍽️ RestaurantP2P</h3>
+                <p>Système de gestion décentralisé pour restaurant</p>
+                <div class="footer-features">
+                    <span class="feature-tag">🚀 Haute performance</span>
+                    <span class="feature-tag">🔒 Sécurisé</span>
+                    <span class="feature-tag">🔄 Temps réel</span>
+                </div>
+                <p class="version">Version 1.0 • Mode P2P Actif</p>
+            </div>
+            <div class="footer-section">
+                <h3>Navigation</h3>
+                <a href="index.html">Tableau de Bord</a>
+                <a href="menu.html">Menu & Carte</a>
+                <a href="commandes.html">Commandes</a>
+                <a href="tables.html">Gestion Salle</a>
+            </div>
+            <div class="footer-section">
+                <h3>Statut Système</h3>
+                <div class="status-item">
+                    <span class="status-dot online"></span>
+                    <span id="systemStatus">Tous systèmes opérationnels</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-dot sync"></span>
+                    <span id="syncStatus">Synchronisation P2P active</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-dot data"></span>
+                    <span id="dataStatus">Données locales : 245 Ko</span>
+                </div>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>© 2024 RestaurantP2P • Système décentralisé • <span id="peerInfo">Mode P2P</span></p>
+            <p>Dernière mise à jour : <span id="lastUpdate">Chargement...</span></p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="script.js"></script>
+    <script>
+        // Script spécifique au dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🚀 Dashboard RestaurantP2P chargé');
+            
+            // Mettre à jour l'heure
+            function updateTime() {
+                const now = new Date();
+                const timeStr = now.toLocaleTimeString('fr-FR', { 
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                });
+                document.getElementById('currentTime').textContent = timeStr;
+                
+                // Mettre à jour la dernière mise à jour
+                const dateStr = now.toLocaleDateString('fr-FR', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+                document.getElementById('lastUpdate').textContent = dateStr;
+                
+                // Mettre à jour le timer des alertes
+                const minutes = now.getMinutes();
+                document.getElementById('alertTimer').textContent = `Mise à jour il y a ${minutes % 5 || 5} min`;
+            }
+            
+            updateTime();
+            setInterval(updateTime, 60000); // Toutes les minutes
+            
+            // Charger les données
+            loadDashboardData();
+            
+            // Vérifier le statut P2P
+            checkPeerStatus();
+            
+            // Mettre à jour les stats de la bannière
+            updateBannerStats();
+        });
+        
+        function loadDashboardData() {
+            // Simulation de données améliorées
+            const mockData = {
+                caToday: '1,245.50 €',
+                activeOrders: 8,
+                occupiedTables: '9/12',
+                avgServiceTime: '52min',
+                pendingCount: 3,
+                lowStockCount: 2,
+                avgMealTime: '52min',
+                satisfaction: '94%'
+            };
+            
+            // Remplir les widgets
+            Object.keys(mockData).forEach(key => {
+                const element = document.getElementById(key);
+                if (element) {
+                    element.textContent = mockData[key];
+                }
+            });
+            
+            // Simuler des tables
+            const tablesPreview = document.getElementById('tablesPreview');
+            if (tablesPreview) {
+                const tables = [
+                    { number: 1, status: 'occupied', seats: 2, time: '45min' },
+                    { number: 2, status: 'available', seats: 4, time: '' },
+                    { number: 3, status: 'reserved', seats: 6, time: '19:30' },
+                    { number: 4, status: 'occupied', seats: 2, time: '30min' },
+                    { number: 5, status: 'available', seats: 2, time: '' },
+                    { number: 6, status: 'occupied', seats: 4, time: '60min' }
+                ];
+                
+                tablesPreview.innerHTML = tables.map(table => `
+                    <div class="table-item ${table.status}">
+                        <div class="table-number">Table ${table.number}</div>
+                        <div class="table-status">
+                            ${table.status === 'occupied' ? '🟥 Occupée' : 
+                              table.status === 'reserved' ? '🟨 Réservée' : '🟩 Libre'}
+                        </div>
+                        <div class="table-info">
+                            <small>${table.seats} couverts</small>
+                            ${table.time ? `<small class="table-time">${table.time}</small>` : ''}
+                        </div>
+                    </div>
+                `).join('');
+            }
+            
+            // Simuler commandes en attente
+            const pendingOrders = [
+                { id: 102, table: 5, items: 3, time: '15 min', priority: 'high' },
+                { id: 103, table: 8, items: 2, time: '8 min', priority: 'medium' },
+                { id: 104, table: 12, items: 4, time: '22 min', priority: 'high' }
+            ];
+            
+            const pendingList = document.getElementById('pendingOrdersList');
+            if (pendingList && mockData.pendingCount > 0) {
+                pendingList.innerHTML = pendingOrders.map(order => `
+                    <div class="order-item ${order.priority}">
+                        <div class="order-item-info">
+                            <div class="order-item-header">
+                                <div class="order-item-name">Commande #${order.id}</div>
+                                <div class="order-priority ${order.priority}">${order.priority === 'high' ? 'Urgent' : 'Normal'}</div>
+                            </div>
+                            <div class="order-item-desc">Table ${order.table} • ${order.items} articles</div>
+                        </div>
+                        <div class="order-time">
+                            <span class="badge ${order.priority === 'high' ? 'badge-danger' : 'badge-warning'}">${order.time}</span>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            
+            // Simuler stocks bas
+            const lowStockList = document.getElementById('lowStockList');
+            if (lowStockList && mockData.lowStockCount > 0) {
+                lowStockList.innerHTML = `
+                    <div class="stock-item critical">
+                        <div class="stock-icon">🍅</div>
+                        <div class="stock-info">
+                            <div class="stock-name">Tomates fraîches</div>
+                            <div class="stock-details">Reste : 2.5 kg • Seuil : 5 kg</div>
+                        </div>
+                        <span class="badge badge-danger">Urgent</span>
+                    </div>
+                    <div class="stock-item warning">
+                        <div class="stock-icon">🥩</div>
+                        <div class="stock-info">
+                            <div class="stock-name">Steak de bœuf</div>
+                            <div class="stock-details">Reste : 4 kg • Seuil : 8 kg</div>
+                        </div>
+                        <span class="badge badge-warning">À commander</span>
+                    </div>
+                `;
+            }
+            
+            // Simuler plats populaires
+            const popularDishes = document.getElementById('popularDishes');
+            if (popularDishes) {
+                popularDishes.innerHTML = `
+                    <div class="dish-item">
+                        <div class="dish-rank">1</div>
+                        <div class="dish-icon">🍔</div>
+                        <div class="dish-info">
+                            <div class="dish-name">Burger Maison</div>
+                            <div class="dish-sales">Vendu 28 fois aujourd'hui</div>
+                        </div>
+                        <span class="dish-revenue">€245</span>
+                    </div>
+                    <div class="dish-item">
+                        <div class="dish-rank">2</div>
+                        <div class="dish-icon">🍕</div>
+                        <div class="dish-info">
+                            <div class="dish-name">Pizza Margherita</div>
+                            <div class="dish-sales">Vendu 22 fois</div>
+                        </div>
+                        <span class="dish-revenue">€198</span>
+                    </div>
+                    <div class="dish-item">
+                        <div class="dish-rank">3</div>
+                        <div class="dish-icon">🍝</div>
+                        <div class="dish-info">
+                            <div class="dish-name">Pasta Carbonara</div>
+                            <div class="dish-sales">Vendu 18 fois</div>
+                        </div>
+                        <span class="dish-revenue">€162</span>
+                    </div>
+                `;
+            }
+            
+            // Mettre à jour la météo du service
+            updateServiceWeather();
+        }
+        
+        function updateBannerStats() {
+            // Simuler des stats pour la bannière
+            document.getElementById('bannerOrders').textContent = '42';
+            document.getElementById('bannerRevenue').textContent = '3,245€';
+            document.getElementById('bannerSatisfaction').textContent = '96%';
+        }
+        
+        function updateServiceWeather() {
+            const now = new Date();
+            const hour = now.getHours();
+            let weather = '🌤️ Calme';
+            
+            if (hour >= 19 && hour <= 22) {
+                weather = '🔥 Très chargé';
+            } else if (hour >= 12 && hour <= 14) {
+                weather = '☀️ Modéré';
+            } else if (hour >= 8 && hour <= 10) {
+                weather = '🌅 Petit déjeuner';
+            }
+            
+            document.getElementById('serviceWeather').textContent = weather;
+        }
+        
+        function checkPeerStatus() {
+            const peerInfo = document.getElementById('peerInfo');
+            const systemStatus = document.getElementById('systemStatus');
+            const syncStatus = document.getElementById('syncStatus');
+            
+            // Simulation de détection P2P
+            if (typeof DatArchive !== 'undefined') {
+                peerInfo.textContent = '✅ Mode P2P Actif (Beaker)';
+                syncStatus.textContent = 'Synchronisation avec 3 pairs';
+            } else if (window.location.protocol === 'dat:') {
+                peerInfo.textContent = '🌐 Réseau Dat Actif';
+                syncStatus.textContent = 'Synchronisation P2P';
+            } else {
+                peerInfo.textContent = '💻 Mode Local (Pas de P2P)';
+                syncStatus.textContent = 'Données locales seulement';
+                systemStatus.textContent = 'Mode local - Pas de synchronisation';
+            }
+        }
+        
+        // Fonctions d'action rapide
+        function openQuickOrder() {
+            showNotification('📝 Ouverture du module de commande rapide...', 'info');
+            // Redirection vers commandes.html avec paramètre
+            setTimeout(() => {
+                window.location.href = 'commandes.html?quick=true';
+            }, 1000);
+        }
+        
+        function openTableManager() {
+            window.location.href = 'tables.html';
+        }
+        
+        function openStockCheck() {
+            window.location.href = 'inventaire.html';
+        }
+        
+        function printDailyReport() {
+            showNotification('📊 Génération du rapport quotidien...', 'success');
+            // Logique d'impression à implémenter
+        }
+        
+        // Fonctions de rafraîchissement
+        function refreshAlerts() {
+            showNotification('🔄 Actualisation des alertes...', 'info');
+            // Simuler un délai de chargement
+            setTimeout(() => {
+                showNotification('✅ Alertes actualisées', 'success');
+            }, 800);
+        }
+        
+        function refreshOrders() {
+            showNotification('🔄 Actualisation des commandes...', 'info');
+            setTimeout(() => {
+                showNotification('✅ Commandes actualisées', 'success');
+            }, 800);
+        }
+        
+        function refreshTables() {
+            showNotification('🔄 Actualisation des tables...', 'info');
+            setTimeout(() => {
+                showNotification('✅ Tables actualisées', 'success');
+            }, 800);
+        }
+        
+        function refreshStocks() {
+            showNotification('🔄 Actualisation des stocks...', 'info');
+            setTimeout(() => {
+                showNotification('✅ Stocks actualisés', 'success');
+            }, 800);
+        }
+        
+        function refreshPopular() {
+            showNotification('🔄 Actualisation des plats populaires...', 'info');
+            setTimeout(() => {
+                showNotification('✅ Plats populaires actualisés', 'success');
+            }, 800);
+        }
+        
+        function showNotification(message, type) {
+            // Créer une notification temporaire
+            const notification = document.createElement('div');
+            notification.className = `notification notification-${type}`;
+            notification.textContent = message;
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                padding: 1rem 1.5rem;
+                background: ${type === 'success' ? '#059669' : type === 'info' ? '#2563eb' : '#dc2626'};
+                color: white;
+                border-radius: var(--radius-lg);
+                z-index: 1000;
+                animation: slideIn 0.3s ease-out;
+                box-shadow: var(--shadow-lg);
+            `;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease-out forwards';
+                setTimeout(() => {
+                    document.body.removeChild(notification);
+                }, 300);
+            }, 3000);
+        }
+    </script>
+    <!-- Bouton de partage flottant -->
+<button class="share-btn" onclick="openShareModal()" title="Partager l'application">
+    <span class="share-icon">🔗</span>
+    <span class="share-text">Partager</span>
+</button>
+
+<!-- Modal de partage -->
+<div class="share-modal" id="shareModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>🍽️ Partager RestaurantP2P</h3>
+            <button class="close-modal" onclick="closeShareModal()">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="share-methods">
+                <!-- QR Code -->
+                <div class="share-method">
+                    <h4>📱 QR Code</h4>
+                    <p>Scannez avec votre téléphone :</p>
+                    <div class="qr-container" id="qrCodeContainer">
+                        <canvas id="qrCodeCanvas"></canvas>
+                    </div>
+                    <button class="btn-download-qr" onclick="downloadQRCode()">
+                        ⬇️ Télécharger QR Code
+                    </button>
+                </div>
+                
+                <!-- Lien à copier -->
+                <div class="share-method">
+                    <h4>🔗 Lien de partage</h4>
+                    <p>Copiez-collez ce lien :</p>
+                    <div class="link-container">
+                        <input type="text" id="shareLink" readonly>
+                        <button class="btn-copy" onclick="copyShareLink()">
+                            <span id="copyIcon">📋</span>
+                            <span id="copyText">Copier</span>
+                        </button>
+                    </div>
+                    
+                    <!-- Partage direct sur réseaux sociaux -->
+                    <div class="social-share">
+                        <p>Partager directement :</p>
+                        <div class="social-buttons">
+                            <button class="btn-social whatsapp" onclick="shareViaWhatsApp()">
+                                💚 WhatsApp
+                            </button>
+                            <button class="btn-social email" onclick="shareViaEmail()">
+                                📧 Email
+                            </button>
+                            <button class="btn-social telegram" onclick="shareViaTelegram()">
+                                📲 Telegram
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Instructions -->
+            <div class="share-instructions">
+                <h4>📋 Instructions pour vos amis</h4>
+                <div class="instructions-list">
+                    <div class="instruction">
+                        <span class="inst-number">1</span>
+                        <span>Ouvrez le lien sur mobile ou ordinateur</span>
+                    </div>
+                    <div class="instruction">
+                        <span class="inst-number">2</span>
+                        <span>Aucune installation requise</span>
+                    </div>
+                    <div class="instruction">
+                        <span class="inst-number">3</span>
+                        <span>Fonctionne hors-ligne après premier chargement</span>
+                    </div>
+                    <div class="instruction">
+                        <span class="inst-number">4</span>
+                        <span>Ajoutez à l'écran d'accueil pour une app-like experience</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- ===== SYSTÈME DE PARTAGE ===== -->
+<button class="share-btn" onclick="openShareModal()" title="Partager l'application">
+    <span class="share-icon">📤</span>
+    <span class="share-text">Partager</span>
+</button>
+
+<div class="share-modal" id="shareModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>🍽️ Partager RestaurantP2P</h3>
+            <button class="close-modal" onclick="closeShareModal()">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="share-methods">
+                <div class="share-method">
+                    <h4>📱 QR Code</h4>
+                    <p>Scannez avec votre téléphone :</p>
+                    <div class="qr-container" id="qrCodeContainer">
+                        <canvas id="qrCodeCanvas"></canvas>
+                    </div>
+                    <button class="btn-download-qr" onclick="downloadQRCode()">
+                        ⬇️ Télécharger QR Code
+                    </button>
+                </div>
+                <div class="share-method">
+                    <h4>🔗 Lien de partage</h4>
+                    <p>Copiez-collez ce lien :</p>
+                    <div class="link-container">
+                        <input type="text" id="shareLink" readonly>
+                        <button class="btn-copy" onclick="copyShareLink()">
+                            <span id="copyIcon">📋</span>
+                            <span id="copyText">Copier</span>
+                        </button>
+                    </div>
+                    <div class="social-share">
+                        <p>Partager directement :</p>
+                        <div class="social-buttons">
+                            <button class="btn-social whatsapp" onclick="shareViaWhatsApp()">
+                                💚 WhatsApp
+                            </button>
+                            <button class="btn-social email" onclick="shareViaEmail()">
+                                📧 Email
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Fonctions de base pour tester
+function openShareModal() {
+    document.getElementById('shareModal').style.display = 'block';
+    document.getElementById('shareLink').value = window.location.href;
+}
+
+function closeShareModal() {
+    document.getElementById('shareModal').style.display = 'none';
+}
+
+function copyShareLink() {
+    const input = document.getElementById('shareLink');
+    input.select();
+    document.execCommand('copy');
+    alert('Lien copié !');
+}
+</script>
+
+<style>
+/* Styles minimaux pour voir le bouton */
+.share-btn {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: linear-gradient(135deg, #2563eb, #7c3aed);
+    color: white;
+    border: none;
+    border-radius: 50px;
+    padding: 12px 20px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 9999;
+}
+
+.share-modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+    z-index: 10000;
+}
+
+.modal-content {
+    background: white;
+    width: 80%;
+    max-width: 500px;
+    margin: 100px auto;
+    padding: 20px;
+    border-radius: 10px;
+}
+</style>
+<!-- ===== FIN SYSTÈME DE PARTAGE ===== -->
+</body>
+</html>

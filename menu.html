@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Menu & Carte - Restaurant P2P</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📋</text></svg>">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="index.html" class="logo">RestaurantP2P</a>
+            <div class="nav-links">
+                <a href="index.html">📊 Tableau de Bord</a>
+                <a href="menu.html" class="active">📋 Menu</a>
+                <a href="commandes.html">🛒 Commandes</a>
+                <a href="tables.html">🪑 Tables</a>
+                <a href="inventaire.html">📦 Inventaire</a>
+                <a href="statistiques.html">📈 Statistiques</a>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary btn-sm" onclick="openAddDishModal()">
+                    + Ajouter Plat
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Contenu principal -->
+    <main class="container">
+        <!-- En-tête -->
+        <header class="mt-4 mb-4">
+            <h1>📋 Menu & Carte</h1>
+            <p class="text-muted">Gérez votre carte et vos plats</p>
+        </header>
+
+        <!-- Filtres et recherche -->
+        <div class="card mb-4">
+            <div class="grid grid-4">
+                <div>
+                    <label class="form-label">Rechercher</label>
+                    <input type="text" class="form-control" id="searchDish" 
+                           placeholder="Nom du plat..." onkeyup="filterDishes()">
+                </div>
+                <div>
+                    <label class="form-label">Catégorie</label>
+                    <select class="form-control" id="filterCategory" onchange="filterDishes()">
+                        <option value="">Toutes les catégories</option>
+                        <option value="entrees">Entrées</option>
+                        <option value="plats">Plats Principaux</option>
+                        <option value="desserts">Desserts</option>
+                        <option value="boissons">Boissons</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">Disponibilité</label>
+                    <select class="form-control" id="filterAvailability" onchange="filterDishes()">
+                        <option value="">Tous</option>
+                        <option value="available">Disponible</option>
+                        <option value="unavailable">Indisponible</option>
+                    </select>
+                </div>
+                <div class="text-right">
+                    <label class="form-label">&nbsp;</label><br>
+                    <button class="btn btn-outline" onclick="exportMenu()">📤 Exporter</button>
+                    <button class="btn btn-secondary" onclick="importMenu()">📥 Importer</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Statistiques menu -->
+        <div class="stats-container mb-4">
+            <div class="stat-card">
+                <div class="stat-label">Plats au Menu</div>
+                <div class="stat-value" id="totalDishes">0</div>
+            </div>
+            <div class="stat-card green">
+                <div class="stat-label">Plats Disponibles</div>
+                <div class="stat-value" id="availableDishes">0</div>
+            </div>
+            <div class="stat-card orange">
+                <div class="stat-label">Prix Moyen</div>
+                <div class="stat-value" id="avgPrice">0 €</div>
+            </div>
+            <div class="stat-card blue">
+                <div class="stat-label">Plats Populaires</div>
+                <div class="stat-value" id="popularCount">0</div>
+            </div>
+        </div>
+
+        <!-- Catégorie : Entrées -->
+        <div class="menu-category fade-in">
+            <div class="category-header">🍽️ Entrées</div>
+            <div class="menu-items" id="entreesList">
+                <!-- Chargé par JavaScript -->
+            </div>
+        </div>
+
+        <!-- Catégorie : Plats Principaux -->
+        <div class="menu-category fade-in">
+            <div class="category-header">🍖 Plats Principaux</div>
+            <div class="menu-items" id="platsList">
+                <!-- Chargé par JavaScript -->
+            </div>
+        </div>
+
+        <!-- Catégorie : Desserts -->
+        <div class="menu-category fade-in">
+            <div class="category-header">🍰 Desserts</div>
+            <div class="menu-items" id="dessertsList">
+                <!-- Chargé par JavaScript -->
+            </div>
+        </div>
+
+        <!-- Catégorie : Boissons -->
+        <div class="menu-category fade-in">
+            <div class="category-header">🍷 Boissons</div>
+            <div class="menu-items" id="boissonsList">
+                <!-- Chargé par JavaScript -->
+            </div>
+        </div>
+
+        <!-- Bouton d'ajout -->
+        <div class="text-center mt-4">
+            <button class="btn btn-primary btn-lg" onclick="openAddDishModal()">
+                + Ajouter un Nouveau Plat
+            </button>
+        </div>
+    </main>
+
+    <!-- Modal d'ajout/modification -->
+    <div class="modal-overlay" id="dishModal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">Ajouter un Plat</h3>
+                <button class="btn-close" onclick="closeModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <form id="dishForm">
+                    <div class="grid grid-2 gap-3">
+                        <div class="form-group">
+                            <label class="form-label">Nom du Plat *</label>
+                            <input type="text" class="form-control" id="dishName" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Catégorie *</label>
+                            <select class="form-control" id="dishCategory" required>
+                                <option value="entrees">Entrée</option>
+                                <option value="plats">Plat Principal</option>
+                                <option value="desserts">Dessert</option>
+                                <option value="boissons">Boisson</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Prix (€) *</label>
+                            <input type="number" class="form-control" id="dishPrice" 
+                                   step="0.5" min="0" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Coût Matière (€)</label>
+                            <input type="number" class="form-control" id="dishCost" 
+                                   step="0.1" min="0">
+                        </div>
+                        <div class="form-group col-span-2">
+                            <label class="form-label">Description</label>
+                            <textarea class="form-control" id="dishDescription" rows="3"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Temps de Préparation (min)</label>
+                            <input type="number" class="form-control" id="dishPrepTime" 
+                                   min="1" value="15">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Disponible</label>
+                            <div class="toggle-switch">
+                                <input type="checkbox" id="dishAvailable" checked>
+                                <label for="dishAvailable" class="toggle-label"></label>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Allergènes</label>
+                            <div class="allergens-grid">
+                                <label><input type="checkbox" name="allergens" value="gluten"> 🌾 Gluten</label>
+                                <label><input type="checkbox" name="allergens" value="lactose"> 🥛 Lactose</label>
+                                <label><input type="checkbox" name="allergens" value="nuts"> 🌰 Fruits à coque</label>
+                                <label><input type="checkbox" name="allergens" value="shellfish"> 🦐 Crustacés</label>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeModal()">Annuler</button>
+                <button class="btn btn-primary" onclick="saveDish()">Enregistrer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="footer-section">
+                <h3>📋 Menu Management</h3>
+                <p>Gérez votre carte en temps réel</p>
+            </div>
+            <div class="footer-section">
+                <h3>Tips</h3>
+                <p>• Mettez à jour les indisponibilités rapidement</p>
+                <p>• Ajustez les prix selon les coûts</p>
+            </div>
+            <div class="footer-section">
+                <h3>Statut</h3>
+                <p>Plats chargés : <span id="loadedDishes">0</span></p>
+                <p>Dernière modif : <span id="menuLastUpdate">-</span></p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>© 2024 RestaurantP2P • Module Menu</p>
+        </div>
+    </footer>
+
+    <!-- Styles supplémentaires pour cette page -->
+    <style>
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: var(--radius);
+            padding: 2rem;
+            width: 90%;
+            max-width: 800px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: var(--shadow-lg);
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 2px solid var(--primary-light);
+        }
+        
+        .btn-close {
+            background: none;
+            border: none;
+            font-size: 2rem;
+            cursor: pointer;
+            color: var(--dark-light);
+        }
+        
+        .btn-close:hover {
+            color: var(--primary);
+        }
+        
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 1rem;
+            margin-top: 2rem;
+            padding-top: 1rem;
+            border-top: 1px solid #e5e7eb;
+        }
+        
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 30px;
+        }
+        
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .toggle-label {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+        
+        .toggle-label:before {
+            position: absolute;
+            content: "";
+            height: 22px;
+            width: 22px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        
+        input:checked + .toggle-label {
+            background-color: var(--secondary);
+        }
+        
+        input:checked + .toggle-label:before {
+            transform: translateX(30px);
+        }
+        
+        .allergens-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+        
+        .allergens-grid label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            cursor: pointer;
+        }
+        
+        .col-span-2 {
+            grid-column: span 2;
+        }
+        
+        .gap-3 {
+            gap: 1rem;
+        }
+        
+        .dish-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .availability-toggle {
+            cursor: pointer;
+            font-size: 1.5rem;
+        }
+        
+        .availability-toggle.available {
+            color: var(--secondary);
+        }
+        
+        .availability-toggle.unavailable {
+            color: var(--primary);
+        }
+    </style>
+
+    <!-- Scripts -->
+    <script src="script.js"></script>
+    <script>
+        // Données du menu
+        let menu = [];
+        let editingDishId = null;
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('📋 Module Menu chargé');
+            loadMenu();
+            updateStats();
+        });
+        
+        function loadMenu() {
+            // Charger depuis localStorage ou données par défaut
+            const savedMenu = localStorage.getItem('restaurant_menu');
+            if (savedMenu) {
+                menu = JSON.parse(savedMenu);
+            } else {
+                // Menu par défaut
+                menu = [
+                    {
+                        id: 1,
+                        name: "Salade César",
+                        category: "entrees",
+                        price: 8.5,
+                        cost: 2.5,
+                        description: "Salade fraîche avec poulet grillé et sauce césar",
+                        prepTime: 10,
+                        available: true,
+                        allergens: ["lactose"],
+                        popularity: 42
+                    },
+                    {
+                        id: 2,
+                        name: "Soupe à l'oignon",
+                        category: "entrees",
+                        price: 7.5,
+                        cost: 1.8,
+                        description: "Soupe gratinée avec fromage et croûtons",
+                        prepTime: 15,
+                        available: true,
+                        allergens: ["gluten", "lactose"],
+                        popularity: 38
+                    },
+                    {
+                        id: 3,
+                        name: "Burger Maison",
+                        category: "plats",
+                        price: 14.5,
+                        cost: 4.2,
+                        description: "Steak haché, cheddar, bacon, salade, tomate",
+                        prepTime: 20,
+                        available: true,
+                        allergens: ["gluten", "lactose"],
+                        popularity: 85
+                    },
+                    {
+                        id: 4,
+                        name: "Pizza Margherita",
+                        category: "plats",
+                        price: 12.5,
+                        cost: 3.5,
+                        description: "Tomate, mozzarella, basilic",
+                        prepTime: 15,
+                        available: true,
+                        allergens: ["gluten", "lactose"],
+                        popularity: 72
+                    },
+                    {
+                        id: 5,
+                        name: "Pasta Carbonara",
+                        category: "plats",
+                        price: 13.5,
+                        cost: 3.8,
+                        description: "Pâtes fraîches, lardons, crème, parmesan",
+                        prepTime: 18,
+                        available: true,
+                        allergens: ["gluten", "lactose"],
+                        popularity: 65
+                    },
+                    {
+                        id: 6,
+                        name: "Fondant au Chocolat",
+                        category: "desserts",
+                        price: 6.5,
+                        cost: 1.5,
+                        description: "Cœur coulant chocolat, glace vanille",
+                        prepTime: 12,
+                        available: true,
+                        allergens: ["gluten", "lactose", "nuts"],
+                        popularity: 58
+                    },
+                    {
+                        id: 7,
+                        name: "Tiramisu",
+                        category: "desserts",
+                        price: 7.5,
+                        cost: 2.0,
+                        description: "Classique italien au café et mascarpone",
+                        prepTime: 10,
+                        available: true,
+                        allergens: ["lactose"],
+                        popularity: 49
+                    },
+                    {
+                        id: 8,
+                        name: "Coca-Cola",
+                        category: "boissons",
+                        price: 3.5,
+                        cost: 0.8,
+                        description: "33cl",
+                        prepTime: 2,
+                        available: true,
+                        allergens: [],
+                        popularity: 120
+                    },
+                    {
+                        id: 9,
+                        name: "Vin Rouge Maison",
+                        category: "boissons",
+                        price: 5.5,
+                        cost: 1.2,
+                        description: "Verre 15cl",
+                        prepTime: 2,
+                        available: true,
+                        allergens: [],
+                        popularity: 45
+                    }
+                ];
+                saveMenu();
+            }
+            
+            renderMenu();
+            updateLastUpdate();
+        }
+        
+        function saveMenu() {
+            localStorage.setItem('restaurant_menu', JSON.stringify(menu));
+            updateLastUpdate();
+        }
+        
+        function updateLastUpdate() {
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('fr-FR') + ' ' + 
+                           now.toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'});
+            const element = document.getElementById('menuLastUpdate');
+            if (element) element.textContent = dateStr;
+        }
+        
+        function renderMenu() {
+            const categories = {
+                entrees: document.getElementById('entreesList'),
+                plats: document.getElementById('platsList'),
+                desserts: document.getElementById('dessertsList'),
+                boissons: document.getElementById('boissonsList')
+            };
+            
+            // Vider les listes
+            Object.values(categories).forEach(list => {
+                if (list) list.innerHTML = '';
+            });
+            
+            // Ajouter chaque plat
+            menu.forEach(dish => {
+                const list = categories[dish.category];
+                if (!list) return;
+                
+                const dishElement = document.createElement('div');
+                dishElement.className = 'menu-item';
+                dishElement.innerHTML = `
+                    <div class="menu-item-info">
+                        <div class="menu-item-name">${dish.name}</div>
+                        <div class="menu-item-desc">${dish.description}</div>
+                        <small>Préparation : ${dish.prepTime} min • Allergènes : ${getAllergensText(dish.allergens)}</small>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 1rem;">
+                        <span class="badge ${dish.available ? 'badge-success' : 'badge-danger'}">
+                            ${dish.available ? 'Disponible' : 'Indisponible'}
+                        </span>
+                        <span class="menu-item-price">${dish.price.toFixed(2)} €</span>
+                        <div class="dish-actions">
+                            <button class="btn btn-sm btn-outline" onclick="editDish(${dish.id})">
+                                ✏️
+                            </button>
+                            <button class="btn btn-sm btn-outline" onclick="toggleAvailability(${dish.id})">
+                                ${dish.available ? '❌' : '✅'}
+                            </button>
+                            <button class="btn btn-sm btn-outline" onclick="deleteDish(${dish.id})">
+                                🗑️
+                            </button>
+                        </div>
+                    </div>
+                `;
+                
+                list.appendChild(dishElement);
+            });
+            
+            updateStats();
+            const loadedElement = document.getElementById('loadedDishes');
+            if (loadedElement) loadedElement.textContent = menu.length;
+        }
+        
+        function getAllergensText(allergens) {
+            if (!allergens || allergens.length === 0) return 'Aucun';
+            
+            const icons = {
+                gluten: '🌾',
+                lactose: '🥛',
+                nuts: '🌰',
+                shellfish: '🦐',
+                eggs: '🥚',
+                soy: '🌱'
+            };
+            
+            return allergens.map(a => icons[a] || a).join(' ');
+        }
+        
+        function updateStats() {
+            const total = menu.length;
+            const available = menu.filter(d => d.available).length;
+            const avgPrice = menu.length > 0 
+                ? (menu.reduce((sum, d) => sum + d.price, 0) / menu.length).toFixed(2)
+                : 0;
+            const popular = menu.filter(d => d.popularity > 50).length;
+            
+            document.getElementById('totalDishes').textContent = total;
+            document.getElementById('availableDishes').textContent = available;
+            document.getElementById('avgPrice').textContent = avgPrice + ' €';
+            document.getElementById('popularCount').textContent = popular;
+        }
+        
+        function filterDishes() {
+            const search = document.getElementById('searchDish').value.toLowerCase();
+            const category = document.getElementById('filterCategory').value;
+            const availability = document.getElementById('filterAvailability').value;
+            
+            // Implémentation simple du filtrage
+            console.log('Filtrage avec:', {search, category, availability});
+            // Pour l'instant, on recharge tout - à améliorer
+            renderMenu();
+        }
+        
+        function openAddDishModal() {
+            editingDishId = null;
+            document.getElementById('modalTitle').textContent = 'Ajouter un Plat';
+            document.getElementById('dishForm').reset();
+            document.getElementById('dishAvailable').checked = true;
+            document.getElementById('dishModal').style.display = 'flex';
+        }
+        
+        function editDish(id) {
+            const dish = menu.find(d => d.id === id);
+            if (!dish) return;
+            
+            editingDishId = id;
+            document.getElementById('modalTitle').textContent = 'Modifier le Plat';
+            document.getElementById('dishName').value = dish.name;
+            document.getElementById('dishCategory').value = dish.category;
+            document.getElementById('dishPrice').value = dish.price;
+            document.getElementById('dishCost').value = dish.cost || '';
+            document.getElementById('dishDescription').value = dish.description || '';
+            document.getElementById('dishPrepTime').value = dish.prepTime || 15;
+            document.getElementById('dishAvailable').checked = dish.available;
+            
+            // Réinitialiser les allergènes
+            document.querySelectorAll('input[name="allergens"]').forEach(cb => {
+                cb.checked = dish.allergens ? dish.allergens.includes(cb.value) : false;
+            });
+            
+            document.getElementById('dishModal').style.display = 'flex';
+        }
+        
+        function closeModal() {
+            document.getElementById('dishModal').style.display = 'none';
+            editingDishId = null;
+        }
+        
+        function saveDish() {
+            // Validation simple
+            const name = document.getElementById('dishName').value.trim();
+            const price = parseFloat(document.getElementById('dishPrice').value);
+            
+            if (!name || isNaN(price)) {
+                alert('Veuillez remplir le nom et le prix correctement');
+                return;
+            }
+            
+            // Récupérer les allergènes cochés
+            const allergens = [];
+            document.querySelectorAll('input[name="allergens"]:checked').forEach(cb => {
+                allergens.push(cb.value);
+            });
+            
+            const newDish = {
+                id: editingDishId || Date.now(),
+                name: name,
+                category: document.getElementById('dishCategory').value,
+                price: price,
+                cost: parseFloat(document.getElementById('dishCost').value) || 0,
+                description: document.getElementById('dishDescription').value.trim(),
+                prepTime: parseInt(document.getElementById('dishPrepTime').value) || 15,
+                available: document.getElementById('dishAvailable').checked,
+                allergens: allergens,
+                popularity: 0
+            };
+            
+            if (editingDishId) {
+                // Modification
+                const index = menu.findIndex(d => d.id === editingDishId);
+                if (index !== -1) {
+                    newDish.popularity = menu[index].popularity; // Garder la popularité
+                    menu[index] = newDish;
+                }
+            } else {
+                // Ajout
+                menu.push(newDish);
+            }
+            
+            saveMenu();
+            renderMenu();
+            closeModal();
+            
+            alert(editingDishId ? 'Plat modifié avec succès!' : 'Plat ajouté avec succès!');
+        }
+        
+        function toggleAvailability(id) {
+            const dish = menu.find(d => d.id === id);
+            if (dish) {
+                dish.available = !dish.available;
+                saveMenu();
+                renderMenu();
+                alert(`Plat ${dish.available ? 'rendu disponible' : 'rendu indisponible'}`);
+            }
+        }
+        
+        function deleteDish(id) {
+            if (confirm('Êtes-vous sûr de vouloir supprimer ce plat ?')) {
+                menu = menu.filter(d => d.id !== id);
+                saveMenu();
+                renderMenu();
+                alert('Plat supprimé avec succès');
+            }
+        }
+        
+        function exportMenu() {
+            const dataStr = JSON.stringify(menu, null, 2);
+            const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+            
+            const exportFileDefaultName = 'menu_restaurant_' + new Date().toISOString().split('T')[0] + '.json';
+            
+            const linkElement = document.createElement('a');
+            linkElement.setAttribute('href', dataUri);
+            linkElement.setAttribute('download', exportFileDefaultName);
+            linkElement.click();
+            
+            alert('Menu exporté avec succès!');
+        }
+        
+        function importMenu() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            
+            input.onchange = e => {
+                const file = e.target.files[0];
+                const reader = new FileReader();
+                
+                reader.onload = function(event) {
+                    try {
+                        const importedMenu = JSON.parse(event.target.result);
+                        if (Array.isArray(importedMenu)) {
+                            menu = importedMenu;
+                            // Réinitialiser les IDs si besoin
+                            menu.forEach((dish, index) => {
+                                if (!dish.id) dish.id = Date.now() + index;
+                            });
+                            saveMenu();
+                            renderMenu();
+                            alert('Menu importé avec succès!');
+                        } else {
+                            throw new Error('Format invalide');
+                        }
+                    } catch (error) {
+                        alert('Erreur lors de l\'import: ' + error.message);
+                    }
+                };
+                
+                reader.readAsText(file);
+            };
+            
+            input.click();
+        }
+    </script>
+</body>
+</html>

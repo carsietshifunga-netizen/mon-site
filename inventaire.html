@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventaire - Restaurant P2P</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📦</text></svg>">
+    <style>
+        /* Styles spécifiques à l'inventaire */
+        .inventory-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin: 2rem 0;
+        }
+        
+        .inventory-item {
+            background: white;
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            box-shadow: var(--shadow);
+            border-left: 5px solid;
+            transition: all 0.3s ease;
+        }
+        
+        .inventory-item:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--shadow-lg);
+        }
+        
+        .inventory-item.good { border-left-color: #16a34a; }
+        .inventory-item.warning { border-left-color: #f59e0b; }
+        .inventory-item.critical { border-left-color: #dc2626; }
+        
+        .item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        
+        .item-name {
+            font-weight: bold;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .item-category {
+            font-size: 0.8rem;
+            background: #f3f4f6;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            color: #6b7280;
+        }
+        
+        .item-stock {
+            margin: 1rem 0;
+        }
+        
+        .progress-bar {
+            height: 10px;
+            background: #e5e7eb;
+            border-radius: 5px;
+            overflow: hidden;
+            margin: 0.5rem 0;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            border-radius: 5px;
+            transition: width 0.3s ease;
+        }
+        
+        .progress-good { background: #16a34a; }
+        .progress-warning { background: #f59e0b; }
+        .progress-critical { background: #dc2626; }
+        
+        .stock-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            color: #6b7280;
+        }
+        
+        .item-actions {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+        
+        .supplier-card {
+            background: white;
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: var(--shadow);
+        }
+        
+        .order-list {
+            max-height: 400px;
+            overflow-y: auto;
+            margin: 1rem 0;
+        }
+        
+        .low-stock-alert {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.7; }
+            100% { opacity: 1; }
+        }
+        
+        .category-filter {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin: 1rem 0;
+        }
+        
+        .category-btn {
+            padding: 0.5rem 1rem;
+            border: 2px solid #e5e7eb;
+            border-radius: 20px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .category-btn:hover {
+            background: #f3f4f6;
+        }
+        
+        .category-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        
+        .inventory-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin: 1.5rem 0;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="index.html" class="logo">RestaurantP2P</a>
+            <div class="nav-links">
+                <a href="index.html">📊 Tableau de Bord</a>
+                <a href="menu.html">📋 Menu</a>
+                <a href="commandes.html">🛒 Commandes</a>
+                <a href="tables.html">🪑 Tables</a>
+                <a href="inventaire.html" class="active">📦 Inventaire</a>
+                <a href="statistiques.html">📈 Statistiques</a>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary btn-sm" onclick="openAddItemModal()">
+                    + Nouvel Article
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Contenu principal -->
+    <main class="container">
+        <!-- En-tête -->
+        <header class="mt-4 mb-4">
+            <h1>📦 Gestion des Stocks</h1>
+            <p class="text-muted">Suivez et gérez votre inventaire en temps réel</p>
+        </header>
+
+        <!-- Alertes stocks bas -->
+        <div class="alert alert-danger fade-in low-stock-alert" id="lowStockAlert" style="display: none;">
+            <strong>⚠️ ALERTE STOCKS BAS !</strong>
+            <span id="alertMessage"></span>
+        </div>
+
+        <!-- Statistiques inventaire -->
+        <div class="inventory-stats">
+            <div class="stat-card">
+                <div class="stat-label">Articles Total</div>
+                <div class="stat-value" id="totalItems">0</div>
+            </div>
+            <div class="stat-card green">
+                <div class="stat-label">Stocks OK</div>
+                <div class="stat-value" id="okItems">0</div>
+            </div>
+            <div class="stat-card orange">
+                <div class="stat-label">À Réapprovisionner</div>
+                <div class="stat-value" id="warningItems">0</div>
+            </div>
+            <div class="stat-card blue">
+                <div class="stat-label">Valeur Totale</div>
+                <div class="stat-value" id="totalValue">0 €</div>
+            </div>
+        </div>
+
+        <!-- Filtres par catégorie -->
+        <div class="card">
+            <h3>🔍 Filtres</h3>
+            <div class="category-filter" id="categoryFilter">
+                <!-- Généré par JavaScript -->
+            </div>
+            <div class="grid grid-3 gap-3 mt-3">
+                <div>
+                    <label class="form-label">Rechercher</label>
+                    <input type="text" class="form-control" id="searchInventory" 
+                           placeholder="Nom de l'article..." onkeyup="filterInventory()">
+                </div>
+                <div>
+                    <label class="form-label">Statut Stock</label>
+                    <select class="form-control" id="filterStatus" onchange="filterInventory()">
+                        <option value="">Tous les statuts</option>
+                        <option value="good">Stock Bon</option>
+                        <option value="warning">Stock Bas</option>
+                        <option value="critical">Stock Critique</option>
+                    </select>
+                </div>
+                <div class="text-right">
+                    <label class="form-label">&nbsp;</label><br>
+                    <button class="btn btn-outline" onclick="exportInventory()">
+                        📤 Exporter
+                    </button>
+                    <button class="btn btn-secondary" onclick="generateOrderList()">
+                        📋 Liste Commande
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Grille des articles -->
+        <h2 class="mt-4 mb-2">📦 Articles en Stock</h2>
+        <div class="inventory-grid" id="inventoryGrid">
+            <!-- Rempli par JavaScript -->
+        </div>
+
+        <!-- Liste de réapprovisionnement -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h3>🛒 Liste de Réapprovisionnement</h3>
+                <button class="btn btn-primary btn-sm" onclick="autoGenerateOrder()">
+                    🎯 Générer Auto
+                </button>
+            </div>
+            <div class="order-list" id="orderList">
+                <!-- Liste générée dynamiquement -->
+            </div>
+            <div class="text-right mt-3">
+                <button class="btn btn-outline" onclick="printOrderList()">
+                    🖨️ Imprimer
+                </button>
+                <button class="btn btn-primary" onclick="sendToSupplier()">
+                    📧 Envoyer au Fournisseur
+                </button>
+            </div>
+        </div>
+
+        <!-- Fournisseurs -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h3>🏢 Fournisseurs</h3>
+                <button class="btn btn-sm btn-secondary" onclick="addSupplier()">
+                    + Ajouter
+                </button>
+            </div>
+            <div class="grid grid-3 gap-3" id="suppliersList">
+                <!-- Rempli par JavaScript -->
+            </div>
+        </div>
+
+        <!-- Historique des mouvements -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h3>📜 Historique des Mouvements</h3>
+                <button class="btn btn-sm btn-outline" onclick="clearHistory()">
+                    Effacer
+                </button>
+            </div>
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Article</th>
+                            <th>Type</th>
+                            <th>Quantité</th>
+                            <th>Coût</th>
+                            <th>Utilisateur</th>
+                        </tr>
+                    </thead>
+                    <tbody id="movementHistory">
+                        <!-- Rempli par JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal ajout/modification article -->
+    <div class="modal-overlay" id="itemModal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="itemModalTitle">Nouvel Article</h3>
+                <button class="btn-close" onclick="closeItemModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <form id="itemForm">
+                    <div class="grid grid-2 gap-3">
+                        <div class="form-group">
+                            <label class="form-label">Nom de l'Article *</label>
+                            <input type="text" class="form-control" id="itemName" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Catégorie *</label>
+                            <select class="form-control" id="itemCategory" required>
+                                <option value="">Choisir une catégorie</option>
+                                <option value="viandes">Viandes & Volailles</option>
+                                <option value="poissons">Poissons & Fruits de Mer</option>
+                                <option value="legumes">Légumes & Fruits</option>
+                                <option value="epicerie">Épicerie Sèche</option>
+                                <option value="boissons">Boissons</option>
+                                <option value="produits-laitiers">Produits Laitiers</option>
+                                <option value="pain">Pain & Pâtisserie</option>
+                                <option value="autres">Autres</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Unité de Mesure *</label>
+                            <select class="form-control" id="itemUnit" required>
+                                <option value="kg">Kilogramme (kg)</option>
+                                <option value="g">Gramme (g)</option>
+                                <option value="L">Litre (L)</option>
+                                <option value="mL">Millilitre (mL)</option>
+                                <option value="unite">Unité (pièce)</option>
+                                <option value="boite">Boîte</option>
+                                <option value="carton">Carton</option>
+                                <option value="sachet">Sachet</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Stock Actuel</label>
+                            <input type="number" class="form-control" id="itemStock" 
+                                   step="0.01" min="0" value="0">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Stock Minimum *</label>
+                            <input type="number" class="form-control" id="itemMinStock" 
+                                   step="0.01" min="0" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Stock Maximum</label>
+                            <input type="number" class="form-control" id="itemMaxStock" 
+                                   step="0.01" min="0">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Prix d'Achat (unité) *</label>
+                            <input type="number" class="form-control" id="itemCost" 
+                                   step="0.01" min="0" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Fournisseur Principal</label>
+                            <input type="text" class="form-control" id="itemSupplier" 
+                                   placeholder="Nom du fournisseur">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Code Article</label>
+                            <input type="text" class="form-control" id="itemCode" 
+                                   placeholder="Référence interne">
+                        </div>
+                        <div class="form-group col-span-2">
+                            <label class="form-label">Emplacement de Stockage</label>
+                            <input type="text" class="form-control" id="itemLocation" 
+                                   placeholder="Ex: Réfrigérateur A, Rayon 3">
+                        </div>
+                        <div class="form-group col-span-2">
+                            <label class="form-label">Notes</label>
+                            <textarea class="form-control" id="itemNotes" rows="3"></textarea>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeItemModal()">
+                    Annuler
+                </button>
+                <button class="btn btn-primary" onclick="saveInventoryItem()">
+                    Enregistrer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal ajustement stock -->
+    <div class="modal-overlay" id="adjustModal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="adjustModalTitle">Ajuster le Stock</h3>
+                <button class="btn-close" onclick="closeAdjustModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <div id="adjustItemInfo"></div>
+                <form id="adjustForm">
+                    <div class="form-group">
+                        <label class="form-label">Type d'Opération *</label>
+                        <select class="form-control" id="adjustType" required>
+                            <option value="entree">Entrée de Stock</option>
+                            <option value="sortie">Sortie de Stock</option>
+                            <option value="correction">Correction</option>
+                            <option value="perte">Perte/Détérioration</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Quantité *</label>
+                        <input type="number" class="form-control" id="adjustQuantity" 
+                               step="0.01" min="0.01" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Coût Unitaire (€)</label>
+                        <input type="number" class="form-control" id="adjustUnitCost" 
+                               step="0.01" min="0">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Raison / Notes</label>
+                        <textarea class="form-control" id="adjustReason" rows="3"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeAdjustModal()">
+                    Annuler
+                </button>
+                <button class="btn btn-primary" onclick="saveAdjustment()">
+                    Confirmer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="footer-section">
+                <h3>📦 Inventaire</h3>
+                <p>Gestion optimisée des stocks</p>
+            </div>
+            <div class="footer-section">
+                <h3>Statut</h3>
+                <p id="inventoryStatus">✅ Stocks à jour</p>
+                <p>Dernière mise à jour : <span id="inventoryLastUpdate">-</span></p>
+            </div>
+            <div class="footer-section">
+                <h3>Alertes</h3>
+                <p>Articles en alerte : <span id="alertCount">0</span></p>
+                <p>Valeur à commander : <span id="orderValue">0 €</span></p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>© 2024 RestaurantP2P • Module Inventaire</p>
+            <p>Mode: <span id="inventoryMode">Complet</span></p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="script.js"></script>
+    <script>
+        // Système de gestion d'inventaire
+        let inventory = [];
+        let movements = [];
+        let editingItemId = null;
+        let adjustingItemId = null;
+        let selectedCategory = 'all';
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('📦 Module Inventaire chargé');
+            loadInventory();
+            loadMovements();
+            setupCategoryFilter();
+            updateInventoryStats();
+            loadSuppliers();
+            checkLowStock();
+            updateLastUpdate();
+        });
+        
+        function loadInventory() {
+            const savedInventory = localStorage.getItem('restaurant_inventory');
+            if (savedInventory) {
+                inventory = JSON.parse(savedInventory);
+            } else {
+                // Inventaire par défaut
+                inventory = [
+                    {
+                        id: 1,
+                        name: "🍅 Tomates",
+                        category: "legumes",
+                        unit: "kg",
+                        stock: 12.5,
+                        minStock: 5,
+                        maxStock: 20,
+                        cost: 2.5,
+                        supplier: "Primeur du Marché",
+                        location: "Réfrigérateur A",
+                        code: "TOM001",
+                        notes: "Tomates cœur de bœuf",
+                        status: "good"
+                    },
+                    {
+                        id: 2,
+                        name: "🥩 Steak Haché",
+                        category: "viandes",
+                        unit: "kg",
+                        stock: 4.2,
+                        minStock: 8,
+                        maxStock: 15,
+                        cost: 12.5,
+                        supplier: "Boucherie Tradition",
+                        location: "Congélateur B",
+                        code: "STK002",
+                        notes: "15% MG",
+                        status: "critical"
+                    },
+                    {
+                        id: 3,
+                        name: "🐟 Saumon Frais",
+                        category: "poissons",
+                        unit: "kg",
+                        stock: 2.1,
+                        minStock: 3,
+                        maxStock: 8,
+                        cost: 18.0,
+                        supplier: "Poissonnerie du Port",
+                        location: "Réfrigérateur C",
+                        code: "SAM003",
+                        notes: "Filets sans arêtes",
+                        status: "warning"
+                    },
+                    {
+                        id: 4,
+                        name: "🧀 Mozzarella",
+                        category: "produits-laitiers",
+                        unit: "kg",
+                        stock: 6.8,
+                        minStock: 4,
+                        maxStock: 12,
+                        cost: 8.5,
+                        supplier: "Fromagerie Italienne",
+                        location: "Réfrigérateur B",
+                        code: "MOZ004",
+                        notes: "Pour pizzas",
+                        status: "good"
+                    },
+                    {
+                        id: 5,
+                        name: "🍝 Pâtes Fusilli",
+                        category: "epicerie",
+                        unit: "kg",
+                        stock: 15.2,
+                        minStock: 10,
+                        maxStock: 25,
+                        cost: 3.2,
+                        supplier: "Grossiste Alimentaire",
+                        location: "Rayon 3",
+                        code: "PAT005",
+                        notes: "1kg/sachet",
+                        status: "good"
+                    },
+                    {
+                        id: 6,
+                        name: "🥬 Salade Verte",
+                        category: "legumes",
+                        unit: "unite",
+                        stock: 8,
+                        minStock: 15,
+                        maxStock: 30,
+                        cost: 1.2,
+                        supplier: "Primeur du Marché",
+                        location: "Réfrigérateur A",
+                        code: "SAL006",
+                        notes: "Livraison quotidienne",
+                        status: "critical"
+                    },
+                    {
+                        id: 7,
+                        name: "🍷 Vin Rouge",
+                        category: "boissons",
+                        unit: "bouteille",
+                        stock: 42,
+                        minStock: 24,
+                        maxStock: 60,
+                        cost: 4.8,
+                        supplier: "Caviste",
+                        location: "Cave",
+                        code: "VIN007",
+                        notes: "Bordeaux",
+                        status: "good"
+                    },
+                    {
+                        id: 8,
+                        name: "🍞 Baguette",
+                        category: "pain",
+                        unit: "unite",
+                        stock: 12,
+                        minStock: 20,
+                        maxStock: 40,
+                        cost: 0.9,
+                        supplier: "Boulangerie du Coin",
+                        location: "Rayon Pain",
+                        code: "BAG008",
+                        notes: "Livraison 2x/jour",
+                        status: "warning"
+                    }
+                ];
+                saveInventory();
+            }
+            
+            renderInventory();
+        }
+        
+        function saveInventory() {
+            // Mettre à jour les statuts avant sauvegarde
+            inventory.forEach(item => {
+                updateItemStatus(item);
+            });
+            
+            localStorage.setItem('restaurant_inventory', JSON.stringify(inventory));
+            updateLastUpdate();
+        }
+        
+        function updateLastUpdate() {
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('fr-FR') + ' ' + 
+                           now.toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'});
+            document.getElementById('inventoryLastUpdate').textContent = dateStr;
+        }
+        
+        function loadMovements() {
+            const savedMovements = localStorage.getItem('restaurant_movements');
+            if (savedMovements) {
+                movements = JSON.parse(savedMovements);
+            } else {
+                // Mouvements par défaut
+                movements = [
+                    {
+                        id: 1,
+                        itemId: 1,
+                        itemName: "Tomates",
+                        type: "entree",
+                        quantity: 5,
+                        unitCost: 2.5,
+                        totalCost: 12.5,
+                        reason: "Réapprovisionnement",
+                        timestamp: new Date(Date.now() - 86400000).toISOString(),
+                        user: "Chef"
+                    },
+                    {
+                        id: 2,
+                        itemId: 2,
+                        itemName: "Steak Haché",
+                        type: "sortie",
+                        quantity: 2.5,
+                        unitCost: 12.5,
+                        totalCost: 31.25,
+                        reason: "Préparation burgers",
+                        timestamp: new Date(Date.now() - 43200000).toISOString(),
+                        user: "Cuisine"
+                    }
+                ];
+                saveMovements();
+            }
+            
+            renderMovementHistory();
+        }
+        
+        function saveMovements() {
+            localStorage.setItem('restaurant_movements', JSON.stringify(movements));
+        }
+        
+        function updateItemStatus(item) {
+            const ratio = item.stock / item.minStock;
+            
+            if (ratio >= 1.5) {
+                item.status = "good";
+            } else if (ratio >= 0.5) {
+                item.status = "warning";
+            } else {
+                item.status = "critical";
+            }
+            
+            return item.status;
+        }
+        
+        function renderInventory() {
+            const container = document.getElementById('inventoryGrid');
+            container.innerHTML = '';
+            
+            // Filtrer par catégorie sélectionnée
+            let filteredItems = inventory;
+            
+            if (selectedCategory !== 'all') {
+                filteredItems = inventory.filter(item => item.category === selectedCategory);
+            }
+            
+            // Filtrer par recherche
+            const searchTerm = document.getElementById('searchInventory').value.toLowerCase();
+            if (searchTerm) {
+                filteredItems = filteredItems.filter(item => 
+                    item.name.toLowerCase().includes(searchTerm) ||
+                    item.code.toLowerCase().includes(searchTerm) ||
+                    item.supplier.toLowerCase().includes(searchTerm)
+                );
+            }
+            
+            // Filtrer par statut
+            const statusFilter = document.getElementById('filterStatus').value;
+            if (statusFilter) {
+                filteredItems = filteredItems.filter(item => item.status === statusFilter);
+            }
+            
+            if (filteredItems.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-3 text-center p-8">
+                        <p class="text-muted">Aucun article ne correspond aux filtres</p>
+                        <button class="btn btn-primary mt-2" onclick="resetFilters()">
+                            Réinitialiser les filtres
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+            
+            // Afficher chaque article
+            filteredItems.forEach(item => {
+                const itemElement = document.createElement('div');
+                itemElement.className = `inventory-item ${item.status}`;
+                
+                // Calculer le pourcentage de stock
+                const percentage = item.maxStock > 0 ? 
+                    Math.min(100, (item.stock / item.maxStock) * 100) : 
+                    (item.stock / item.minStock) * 100;
+                
+                // Couleur de la barre de progression
+                let progressClass = 'progress-good';
+                if (item.status === 'warning') progressClass = 'progress-warning';
+                if (item.status === 'critical') progressClass = 'progress-critical';
+                
+                // Texte statut
+                const statusText = {
+                    'good': '✅ Stock Bon',
+                    'warning': '⚠️ Stock Bas',
+                    'critical': '❌ Stock Critique'
+                }[item.status] || '❓ Inconnu';
+                
+                itemElement.innerHTML = `
+                    <div class="item-header">
+                        <div class="item-name">
+                            ${item.name}
+                            <span class="item-category">${getCategoryName(item.category)}</span>
+                        </div>
+                        <span class="badge badge-${item.status === 'good' ? 'success' : 
+                                                    item.status === 'warning' ? 'warning' : 'danger'}">
+                            ${statusText}
+                        </span>
+                    </div>
+                    
+                    <div class="item-stock">
+                        <div class="stock-info">
+                            <span>Stock: ${item.stock} ${item.unit}</span>
+                            <span>Min: ${item.minStock} ${item.unit}</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill ${progressClass}" style="width: ${percentage}%"></div>
+                        </div>
+                        <div class="stock-info">
+                            <span>${percentage.toFixed(1)}%</span>
+                            ${item.maxStock ? `<span>Max: ${item.maxStock} ${item.unit}</span>` : ''}
+                        </div>
+                    </div>
+                    
+                    <div class="text-muted" style="font-size: 0.9rem; margin: 0.5rem 0;">
+                        <div>📍 ${item.location || 'Non spécifié'}</div>
+                        <div>🏢 ${item.supplier || 'Fournisseur inconnu'}</div>
+                        <div>💰 Coût: ${item.cost.toFixed(2)} €/${item.unit}</div>
+                        <div>📊 Valeur: ${(item.stock * item.cost).toFixed(2)} €</div>
+                        ${item.code ? `<div>🔢 Code: ${item.code}</div>` : ''}
+                    </div>
+                    
+                    ${item.notes ? `
+                        <div style="font-size: 0.85rem; color: #6b7280; margin: 0.5rem 0; padding: 0.5rem; background: #f9fafb; border-radius: 5px;">
+                            📝 ${item.notes}
+                        </div>
+                    ` : ''}
+                    
+                    <div class="item-actions">
+                        <button class="btn btn-sm btn-primary" onclick="adjustStock(${item.id})">
+                            📊 Ajuster
+                        </button>
+                        <button class="btn btn-sm btn-secondary" onclick="editInventoryItem(${item.id})">
+                            ✏️ Modifier
+                        </button>
+                        <button class="btn btn-sm btn-outline" onclick="quickAdd(${item.id})">
+                            ➕ Ajout Rapide
+                        </button>
+                    </div>
+                `;
+                
+                container.appendChild(itemElement);
+            });
+            
+            updateInventoryStats();
+        }
+        
+        function getCategoryName(category) {
+            const categories = {
+                'viandes': 'Viandes',
+                'poissons': 'Poissons',
+                'legumes': 'Légumes',
+                'epicerie': 'Épicerie',
+                'boissons': 'Boissons',
+                'produits-laitiers': 'Laitiers',
+                'pain': 'Pain',
+                'autres': 'Autres'
+            };
+            return categories[category] || category;
+        }
+        
+        function setupCategoryFilter() {
+            const filterContainer = document.getElementById('categoryFilter');
+            
+            // Catégories uniques
+            const categories = ['all', ...new Set(inventory.map(item => item.category))];
+            
+            filterContainer.innerHTML = categories.map(category => `
+                <button class="category-btn ${category === selectedCategory ? 'active' : ''}" 
+                        onclick="filterByCategory('${category}')">
+                    ${category === 'all' ? '📦 Toutes' : getCategoryIcon(category) + ' ' + getCategoryName(category)}
+                </button>
+            `).join('');
+        }
+        
+        function getCategoryIcon(category) {
+            const icons = {
+                'viandes': '🥩',
+                'poissons': '🐟',
+                'legumes': '🥬',
+                'epicerie': '🥫',
+                'boissons': '🍷',
+                'produits-laitiers': '🧀',
+                'pain': '🍞',
+                'autres': '📦'
+            };
+            return icons[category] || '📦';
+        }
+        
+        function filterByCategory(category) {
+            selectedCategory = category;
+            setupCategoryFilter();
+            renderInventory();
+        }
+        
+        function filterInventory() {
+            renderInventory();
+        }
+        
+        function resetFilters() {
+            selectedCategory = 'all';
+            document.getElementById('searchInventory').value = '';
+            document.getElementById('filterStatus').value = '';
+            setupCategoryFilter();
+            renderInventory();
+        }
+        
+        function updateInventoryStats() {
+            const total = inventory.length;
+            const ok = inventory.filter(item => item.status === 'good').length;
+            const warning = inventory.filter(item => item.status === 'warning').length;
+            const critical = inventory.filter(item => item.status === 'critical').length;
+            
+            // Valeur totale du stock
+            const totalValue = inventory.reduce((sum, item) => 
+                sum + (item.stock * item.cost), 0
+            );
+            
+            document.getElementById('totalItems').textContent = total;
+            document.getElementById('okItems').textContent = ok;
+            document.getElementById('warningItems').textContent = warning;
+            document.getElementById('totalValue').textContent = totalValue.toFixed(2) + ' €';
+            
+            // Mettre à jour les alertes
+            document.getElementById('alertCount').textContent = warning + critical;
+            
+            // Valeur à commander
+            const orderValue = inventory
+                .filter(item => item.status !== 'good')
+                .reduce((sum, item) => {
+                    const needed = item.minStock * 1.5 - item.stock;
+                    return needed > 0 ? sum + (needed * item.cost) : sum;
+                }, 0);
+            
+            document.getElementById('orderValue').textContent = orderValue.toFixed(2) + ' €';
+            
+            // Statut global
+            const statusElement = document.getElementById('inventoryStatus');
+            if (critical > 0) {
+                statusElement.textContent = '❌ Stocks critiques !';
+                statusElement.style.color = '#dc2626';
+            } else if (warning > 0) {
+                statusElement.textContent = '⚠️ Stocks bas';
+                statusElement.style.color = '#f59e0b';
+            } else {
+                statusElement.textContent = '✅ Stocks à jour';
+                statusElement.style.color = '#16a34a';
+            }
+        }
+        
+        function checkLowStock() {
+            const criticalItems = inventory.filter(item => item.status === 'critical');
+            
+            if (criticalItems.length > 0) {
+                const alertDiv = document.getElementById('lowStockAlert');
+                const alertMessage = document.getElementById('alertMessage');
+                
+                alertMessage.textContent = `${criticalItems.length} article(s) en stock critique: ` +
+                    criticalItems.map(item => item.name).join(', ');
+                
+                alertDiv.style.display = 'block';
+            } else {
+                document.getElementById('lowStockAlert').style.display = 'none';
+            }
+        }
+        
+        function openAddItemModal() {
+            editingItemId = null;
+            document.getElementById('itemModalTitle').textContent = 'Nouvel Article';
+            document.getElementById('itemForm').reset();
+            document.getElementById('itemModal').style.display = 'flex';
+        }
+        
+        function editInventoryItem(itemId) {
+            const item = inventory.find(i => i.id === itemId);
+            if (!item) return;
+            
+            editingItemId = itemId;
+            document.getElementById('itemModalTitle').textContent = 'Modifier l\'Article';
+            
+            // Remplir le formulaire
+            document.getElementById('itemName').value = item.name;
+            document.getElementById('itemCategory').value = item.category;
+            document.getElementById('itemUnit').value = item.unit;
+            document.getElementById('itemStock').value = item.stock;
+            document.getElementById('itemMinStock').value = item.minStock;
+            document.getElementById('itemMaxStock').value = item.maxStock || '';
+            document.getElementById('itemCost').value = item.cost;
+            document.getElementById('itemSupplier').value = item.supplier || '';
+            document.getElementById('itemCode').value = item.code || '';
+            document.getElementById('itemLocation').value = item.location || '';
+            document.getElementById('itemNotes').value = item.notes || '';
+            
+            document.getElementById('itemModal').style.display = 'flex';
+        }
+        
+        function closeItemModal() {
+            document.getElementById('itemModal').style.display = 'none';
+            editingItemId = null;
+        }
+        
+        function saveInventoryItem() {
+            const form = document.getElementById('itemForm');
+            if (!form.checkValidity()) {
+                alert('Veuillez remplir tous les champs obligatoires');
+                return;
+            }
+            
+            const newItem = {
+                id: editingItemId || Date.now(),
+                name: document.getElementById('itemName').value,
+                category: document.getElementById('itemCategory').value,
+                unit: document.getElementById('itemUnit').value,
+                stock: parseFloat(document.getElementById('itemStock').value) || 0,
+                minStock: parseFloat(document.getElementById('itemMinStock').value),
+                maxStock: parseFloat(document.getElementById('itemMaxStock').value) || null,
+                cost: parseFloat(document.getElementById('itemCost').value),
+                supplier: document.getElementById('itemSupplier').value.trim(),
+                code: document.getElementById('itemCode').value.trim(),
+                location: document.getElementById('itemLocation').value.trim(),
+                notes: document.getElementById('itemNotes').value.trim(),
+                status: 'good'
+            };
+            
+            // Mettre à jour le statut
+            updateItemStatus(newItem);
+            
+            if (editingItemId) {
+                // Modification
+                const index = inventory.findIndex(item => item.id === editingItemId);
+                if (index !== -1) {
+                    inventory[index] = newItem;
+                }
+            } else {
+                // Ajout
+                inventory.push(newItem);
+            }
+            
+            saveInventory();
+            renderInventory();
+            closeItemModal();
+            checkLowStock();
+            
+            alert(editingItemId ? 'Article modifié !' : 'Article ajouté !');
+        }
+        
+        function adjustStock(itemId) {
+            const item = inventory.find(i => i.id === itemId);
+            if (!item) return;
+            
+            adjustingItemId = itemId;
+            
+            document.getElementById('adjustItemInfo').innerHTML = `
+                <div class="alert alert-info">
+                    <strong>${item.name}</strong><br>
+                    Stock actuel: ${item.stock} ${item.unit}<br>
+                    Stock min: ${item.minStock} ${item.unit}
+                    ${item.maxStock ? `<br>Stock max: ${item.maxStock} ${item.unit}` : ''}
+                </div>
+            `;
+            
+            document.getElementById('adjustForm').reset();
+            document.getElementById('adjustModal').style.display = 'flex';
+        }
+        
+        function closeAdjustModal() {
+            document.getElementById('adjustModal').style.display = 'none';
+            adjustingItemId = null;
+        }
+        
+        function saveAdjustment() {
+            const form = document.getElementById('adjustForm');
+            if (!form.checkValidity()) {
+                alert('Veuillez remplir tous les champs');
+                return;
+            }
+            
+            const item = inventory.find(i => i.id === adjustingItemId);
+            if (!item) return;
+            
+            const type = document.getElementById('adjustType').value;
+            const quantity = parseFloat(document.getElementById('adjustQuantity').value);
+            const unitCost = parseFloat(document.getElementById('adjustUnitCost').value) || item.cost;
+            const reason = document.getElementById('adjustReason').value.trim() || 'Ajustement manuel';
+            
+            // Appliquer l'ajustement
+            if (type === 'entree' || type === 'correction') {
+                item.stock += quantity;
+            } else if (type === 'sortie' || type === 'perte') {
+                item.stock -= quantity;
+                if (item.stock < 0) item.stock = 0;
+            }
+            
+            // Mettre à jour le statut
+            updateItemStatus(item);
+            
+            // Enregistrer le mouvement
+            const movement = {
+                id: movements.length > 0 ? Math.max(...movements.map(m => m.id)) + 1 : 1,
+                itemId: item.id,
+                itemName: item.name,
+                type: type,
+                quantity: quantity,
+                unitCost: unitCost,
+                totalCost: quantity * unitCost,
+                reason: reason,
+                timestamp: new Date().toISOString(),
+                user: "Utilisateur" // À remplacer par le vrai utilisateur
+            };
+            
+            movements.push(movement);
+            
+            saveInventory();
+            saveMovements();
+            renderInventory();
+            renderMovementHistory();
+            closeAdjustModal();
+            
+            alert('Stock ajusté avec succès !');
+        }
+        
+        function quickAdd(itemId) {
+            const quantity = prompt('Quantité à ajouter:', '1');
+            if (quantity && !isNaN(parseFloat(quantity))) {
+                const item = inventory.find(i => i.id === itemId);
+                if (item) {
+                    item.stock += parseFloat(quantity);
+                    updateItemStatus(item);
+                    saveInventory();
+                    renderInventory();
+                    alert(`${quantity} ${item.unit} ajouté(s) à ${item.name}`);
+                }
+            }
+        }
+        
+        function renderMovementHistory() {
+            const container = document.getElementById('movementHistory');
+            
+            // Trier par date (plus récent d'abord)
+            const sortedMovements = [...movements].sort((a, b) => 
+                new Date(b.timestamp) - new Date(a.timestamp)
+            ).slice(0, 20); // Limiter à 20 entrées
+            
+            if (sortedMovements.length === 0) {
+                container.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="text-center text-muted">
+                            Aucun mouvement enregistré
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            container.innerHTML = sortedMovements.map(movement => `
+                <tr>
+                    <td>${new Date(movement.timestamp).toLocaleDateString('fr-FR')}</td>
+                    <td>${movement.itemName}</td>
+                    <td>
+                        <span class="badge ${movement.type === 'entree' ? 'badge-success' : 
+                                                movement.type === 'sortie' ? 'badge-danger' : 
+                                                'badge-warning'}">
+                            ${movement.type === 'entree' ? 'Entrée' : 
+                              movement.type === 'sortie' ? 'Sortie' : 
+                              movement.type === 'correction' ? 'Correction' : 'Perte'}
+                        </span>
+                    </td>
+                    <td>${movement.quantity}</td>
+                    <td>${movement.totalCost.toFixed(2)} €</td>
+                    <td>${movement.user}</td>
+                </tr>
+            `).join('');
+        }
+        
+        function clearHistory() {
+            if (confirm('Effacer tout l\'historique des mouvements ?')) {
+                movements = [];
+                saveMovements();
+                renderMovementHistory();
+                alert('Historique effacé');
+            }
+        }
+        
+        function generateOrderList() {
+            const itemsToOrder = inventory.filter(item => 
+                item.status !== 'good' && item.stock < item.minStock * 1.5
+            );
+            
+            const container = document.getElementById('orderList');
+            
+            if (itemsToOrder.length === 0) {
+                container.innerHTML = `
+                    <div class="alert alert-success">
+                        ✅ Tous les stocks sont suffisants. Aucune commande nécessaire.
+                    </div>
+                `;
+                return;
+            }
+            
+            let totalCost = 0;
+            let html = '';
+            
+            itemsToOrder.forEach(item => {
+                const needed = Math.max(0, item.minStock * 1.5 - item.stock);
+                const cost = needed * item.cost;
+                totalCost += cost;
+                
+                html += `
+                    <div class="menu-item">
+                        <div class="menu-item-info">
+                            <div class="menu-item-name">${item.name}</div>
+                            <div class="menu-item-desc">
+                                Stock: ${item.stock} ${item.unit} • 
+                                Besoin: ${needed.toFixed(2)} ${item.unit} • 
+                                Fournisseur: ${item.supplier || 'Non spécifié'}
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 1rem;">
+                            <input type="number" class="form-control" style="width: 80px;" 
+                                   id="orderQty-${item.id}" value="${needed.toFixed(2)}" 
+                                   step="0.01" min="0" onchange="updateOrderItem(${item.id})">
+                            <span>${item.unit}</span>
+                            <span>${cost.toFixed(2)} €</span>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            html += `
+                <div class="cart-total">
+                    Total estimé: <span id="orderTotal">${totalCost.toFixed(2)}</span> €
+                </div>
+            `;
+            
+            container.innerHTML = html;
+        }
+        
+        function autoGenerateOrder() {
+            generateOrderList();
+            alert('Liste de réapprovisionnement générée automatiquement');
+        }
+        
+        function updateOrderItem(itemId) {
+            // À implémenter: mettre à jour le total
+        }
+        
+        function printOrderList() {
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(`
+                <html>
+                <head>
+                    <title>Liste de Commande - RestaurantP2P</title>
+                    <style>
+                        body { font-family: Arial, sans-serif; padding: 20px; }
+                        h1 { color: #dc2626; }
+                        .item { margin: 10px 0; padding: 10px; border-bottom: 1px solid #eee; }
+                        .total { font-weight: bold; font-size: 1.2em; margin-top: 20px; }
+                    </style>
+                </head>
+                <body>
+                    <h1>📋 Liste de Réapprovisionnement</h1>
+                    <p>Date: ${new Date().toLocaleDateString('fr-FR')}</p>
+                    <p>Restaurant: RestaurantP2P</p>
+                    <hr>
+                    ${document.getElementById('orderList').innerHTML.replace(/<button[^>]*>.*?<\/button>/g, '')}
+                    <p style="margin-top: 30px; font-size: 12px; color: #666;">
+                        Généré automatiquement par RestaurantP2P
+                    </p>
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+            printWindow.print();
+        }
+        
+        function sendToSupplier() {
+            alert('Fonction d\'envoi par email à implémenter');
+            // À compléter: envoyer la liste par email
+        }
+        
+        function loadSuppliers() {
+            const suppliers = [
+                { name: "Primeur du Marché", type: "Fruits & Légumes", contact: "01 23 45 67 89" },
+                { name: "Boucherie Tradition", type: "Viandes", contact: "01 98 76 54 32" },
+                { name: "Poissonnerie du Port", type: "Poissons", contact: "02 12 34 56 78" },
+                { name: "Fromagerie Italienne", type: "Fromages", contact: "03 45 67 89 01" },
+                { name: "Boulangerie du Coin", type: "Pain", contact: "04 56 78 90 12" },
+                { name: "Grossiste Alimentaire", type: "Épicerie", contact: "05 67 89 01 23" }
+            ];
+            
+            const container = document.getElementById('suppliersList');
+            container.innerHTML = suppliers.map(supplier => `
+                <div class="supplier-card">
+                    <h4>${supplier.name}</h4>
+                    <p><strong>Type:</strong> ${supplier.type}</p>
+                    <p><strong>Contact:</strong> ${supplier.contact}</p>
+                    <p><strong>Livraison:</strong> Quotidienne</p>
+                    <button class="btn btn-sm btn-outline mt-2" onclick="contactSupplier('${supplier.name}')">
+                        📞 Contacter
+                    </button>
+                </div>
+            `).join('');
+        }
+        
+        function addSupplier() {
+            alert('Fonction d\'ajout de fournisseur à implémenter');
+        }
+        
+        function contactSupplier(supplierName) {
+            alert(`Contacter ${supplierName}...`);
+            // À compléter: ouverture du composeur d'email
+        }
+        
+        function exportInventory() {
+            const data = {
+                inventory: inventory,
+                movements: movements,
+                exportDate: new Date().toISOString()
+            };
+            
+            const dataStr = JSON.stringify(data, null, 2);
+            const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+            
+            const exportFileDefaultName = 'inventaire_restaurant_' + new Date().toISOString().split('T')[0] + '.json';
+            
+            const linkElement = document.createElement('a');
+            linkElement.setAttribute('href', dataUri);
+            linkElement.setAttribute('download', exportFileDefaultName);
+            linkElement.click();
+            
+            alert('Inventaire exporté avec succès!');
+        }
+    </script>
+</body>
+</html>

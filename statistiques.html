@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Statistiques - Restaurant P2P</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📈</text></svg>">
+    <!-- Chart.js pour les graphiques -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Styles spécifiques aux statistiques */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 2rem;
+            margin: 2rem 0;
+        }
+        
+        .chart-container {
+            background: white;
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            box-shadow: var(--shadow);
+            height: 300px;
+        }
+        
+        .date-range {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            margin: 1rem 0;
+            flex-wrap: wrap;
+        }
+        
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 1rem;
+            margin: 1.5rem 0;
+        }
+        
+        .kpi-card {
+            background: white;
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            text-align: center;
+            box-shadow: var(--shadow);
+            border-top: 4px solid var(--primary);
+        }
+        
+        .kpi-card.green { border-top-color: var(--secondary); }
+        .kpi-card.orange { border-top-color: var(--accent); }
+        .kpi-card.blue { border-top-color: #3b82f6; }
+        
+        .kpi-value {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: var(--primary);
+            margin: 0.5rem 0;
+        }
+        
+        .kpi-label {
+            color: var(--dark-light);
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .kpi-change {
+            font-size: 0.8rem;
+            margin-top: 0.5rem;
+        }
+        
+        .kpi-change.positive { color: var(--secondary); }
+        .kpi-change.negative { color: var(--primary); }
+        
+        .report-section {
+            background: white;
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin: 2rem 0;
+            box-shadow: var(--shadow);
+        }
+        
+        .top-list {
+            margin: 1rem 0;
+        }
+        
+        .top-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.75rem;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        
+        .top-item:last-child {
+            border-bottom: none;
+        }
+        
+        .rank {
+            font-weight: bold;
+            color: var(--primary);
+            margin-right: 1rem;
+        }
+        
+        .trend-indicator {
+            font-size: 1.2em;
+            margin-left: 0.5rem;
+        }
+        
+        .trend-up { color: var(--secondary); }
+        .trend-down { color: var(--primary); }
+        .trend-stable { color: var(--accent); }
+        
+        .time-filter {
+            display: flex;
+            gap: 0.5rem;
+            margin: 1rem 0;
+        }
+        
+        .time-btn {
+            padding: 0.5rem 1rem;
+            border: 2px solid #e5e7eb;
+            border-radius: var(--radius);
+            background: white;
+            cursor: pointer;
+        }
+        
+        .time-btn:hover {
+            background: #f3f4f6;
+        }
+        
+        .time-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        
+        .export-options {
+            display: flex;
+            gap: 1rem;
+            margin: 1rem 0;
+            flex-wrap: wrap;
+        }
+        
+        .comparison {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            margin: 2rem 0;
+        }
+        
+        .comparison-card {
+            background: white;
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            box-shadow: var(--shadow);
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="index.html" class="logo">RestaurantP2P</a>
+            <div class="nav-links">
+                <a href="index.html">📊 Tableau de Bord</a>
+                <a href="menu.html">📋 Menu</a>
+                <a href="commandes.html">🛒 Commandes</a>
+                <a href="tables.html">🪑 Tables</a>
+                <a href="inventaire.html">📦 Inventaire</a>
+                <a href="statistiques.html" class="active">📈 Statistiques</a>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary btn-sm" onclick="generateReport()">
+                    📄 Générer Rapport
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Contenu principal -->
+    <main class="container">
+        <!-- En-tête -->
+        <header class="mt-4 mb-4">
+            <h1>📈 Statistiques & Analytics</h1>
+            <p class="text-muted">Analysez les performances de votre restaurant</p>
+        </header>
+
+        <!-- Filtres de période -->
+        <div class="card">
+            <h3>📅 Sélection de la Période</h3>
+            <div class="date-range">
+                <div>
+                    <label class="form-label">Du</label>
+                    <input type="date" class="form-control" id="dateFrom" 
+                           value="${new Date(Date.now() - 30*24*60*60*1000).toISOString().split('T')[0]}">
+                </div>
+                <div>
+                    <label class="form-label">Au</label>
+                    <input type="date" class="form-control" id="dateTo" 
+                           value="${new Date().toISOString().split('T')[0]}">
+                </div>
+                <div class="time-filter">
+                    <button class="time-btn active" onclick="setTimeRange('today')">Aujourd'hui</button>
+                    <button class="time-btn" onclick="setTimeRange('week')">Cette Semaine</button>
+                    <button class="time-btn" onclick="setTimeRange('month')">Ce Mois</button>
+                    <button class="time-btn" onclick="setTimeRange('year')">Cette Année</button>
+                </div>
+                <div>
+                    <button class="btn btn-primary" onclick="updateCharts()">
+                        🔄 Actualiser
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- KPI Principaux -->
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <div class="kpi-label">Chiffre d'Affaires</div>
+                <div class="kpi-value" id="kpiRevenue">0 €</div>
+                <div class="kpi-change positive" id="kpiRevenueChange">
+                    ▲ +12% vs période précédente
+                </div>
+            </div>
+            <div class="kpi-card green">
+                <div class="kpi-label">Commandes</div>
+                <div class="kpi-value" id="kpiOrders">0</div>
+                <div class="kpi-change positive" id="kpiOrdersChange">
+                    ▲ +8% vs période précédente
+                </div>
+            </div>
+            <div class="kpi-card orange">
+                <div class="kpi-label">Panier Moyen</div>
+                <div class="kpi-value" id="kpiAvgCart">0 €</div>
+                <div class="kpi-change positive" id="kpiAvgCartChange">
+                    ▲ +5% vs période précédente
+                </div>
+            </div>
+            <div class="kpi-card blue">
+                <div class="kpi-label">Taux d'Occupation</div>
+                <div class="kpi-value" id="kpiOccupancy">0%</div>
+                <div class="kpi-change negative" id="kpiOccupancyChange">
+                    ▼ -3% vs période précédente
+                </div>
+            </div>
+        </div>
+
+        <!-- Graphiques -->
+        <div class="charts-grid">
+            <!-- CA par jour -->
+            <div class="chart-container">
+                <h3>💰 CA Journalier</h3>
+                <canvas id="revenueChart"></canvas>
+            </div>
+            
+            <!-- Commandes par heure -->
+            <div class="chart-container">
+                <h3>🕐 Commandes par Heure</h3>
+                <canvas id="ordersByHourChart"></canvas>
+            </div>
+            
+            <!-- Plats les plus vendus -->
+            <div class="chart-container">
+                <h3>🔥 Top 5 des Plats</h3>
+                <canvas id="topDishesChart"></canvas>
+            </div>
+            
+            <!-- Occupation tables -->
+            <div class="chart-container">
+                <h3>🪑 Occupation des Tables</h3>
+                <canvas id="tableOccupancyChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Rapports détaillés -->
+        <div class="comparison">
+            <!-- Performances par serveur -->
+            <div class="comparison-card">
+                <h3>👥 Performances par Serveur</h3>
+                <div class="top-list" id="serverPerformance">
+                    <!-- Rempli par JavaScript -->
+                </div>
+            </div>
+            
+            <!-- Coûts vs Revenus -->
+            <div class="comparison-card">
+                <h3>💸 Coûts vs Revenus</h3>
+                <canvas id="costRevenueChart" height="200"></canvas>
+            </div>
+        </div>
+
+        <!-- Top Lists -->
+        <div class="report-section">
+            <div class="grid grid-3 gap-4">
+                <div>
+                    <h3>🏆 Plats les Plus Rentables</h3>
+                    <div class="top-list" id="topProfitableDishes">
+                        <!-- Rempli par JavaScript -->
+                    </div>
+                </div>
+                <div>
+                    <h3>⏱️ Heures de Pointe</h3>
+                    <div class="top-list" id="peakHours">
+                        <!-- Rempli par JavaScript -->
+                    </div>
+                </div>
+                <div>
+                    <h3>📉 Articles Moins Vendus</h3>
+                    <div class="top-list" id="lowSellingItems">
+                        <!-- Rempli par JavaScript -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tendances -->
+        <div class="report-section">
+            <h3>📊 Tendances</h3>
+            <div class="grid grid-2 gap-4">
+                <div>
+                    <h4>📈 Évolution du CA</h4>
+                    <canvas id="revenueTrendChart" height="150"></canvas>
+                </div>
+                <div>
+                    <h4>📉 Évolution des Coûts</h4>
+                    <canvas id="costTrendChart" height="150"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Export & Rapports -->
+        <div class="card">
+            <div class="card-header">
+                <h3>📄 Export & Rapports</h3>
+            </div>
+            <div class="export-options">
+                <button class="btn btn-primary" onclick="exportDailyReport()">
+                    📊 Rapport Quotidien
+                </button>
+                <button class="btn btn-secondary" onclick="exportFinancialReport()">
+                    💰 Rapport Financier
+                </button>
+                <button class="btn btn-accent" onclick="exportInventoryReport()">
+                    📦 Rapport Inventaire
+                </button>
+                <button class="btn btn-outline" onclick="exportAllData()">
+                    📁 Export Complet
+                </button>
+            </div>
+            <div class="mt-3">
+                <label class="form-label">Rapport Personnalisé</label>
+                <div class="grid grid-3 gap-3">
+                    <select class="form-control" id="reportType">
+                        <option value="sales">Ventes</option>
+                        <option value="inventory">Inventaire</option>
+                        <option value="staff">Personnel</option>
+                        <option value="customers">Clients</option>
+                    </select>
+                    <select class="form-control" id="reportFormat">
+                        <option value="pdf">PDF</option>
+                        <option value="excel">Excel</option>
+                        <option value="csv">CSV</option>
+                        <option value="json">JSON</option>
+                    </select>
+                    <button class="btn btn-primary" onclick="generateCustomReport()">
+                        Générer
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Insights & Recommandations -->
+        <div class="report-section">
+            <h3>💡 Insights & Recommandations</h3>
+            <div id="insightsContent">
+                <!-- Généré par JavaScript -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="footer-section">
+                <h3>📈 Analytics</h3>
+                <p>Données en temps réel</p>
+            </div>
+            <div class="footer-section">
+                <h3>Période</h3>
+                <p id="currentPeriod">Chargement...</p>
+                <p>Dernière mise à jour : <span id="statsLastUpdate">-</span></p>
+            </div>
+            <div class="footer-section">
+                <h3>Performance</h3>
+                <p>Score global : <span id="performanceScore">0</span>/100</p>
+                <p>Tendance : <span id="performanceTrend">Stable</span></p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>© 2024 RestaurantP2P • Module Statistiques</p>
+            <p>Mode: <span id="statsMode">Analytics Avancé</span></p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="script.js"></script>
+    <script>
+        // Système de statistiques
+        let charts = {};
+        let currentTimeRange = 'month';
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('📈 Module Statistiques chargé');
+            initializeCharts();
+            updateStats();
+            generateInsights();
+            updateLastUpdate();
+        });
+        
+        function initializeCharts() {
+            // Graphique CA journalier
+            const revenueCtx = document.getElementById('revenueChart').getContext('2d');
+            charts.revenue = new Chart(revenueCtx, {
+                type: 'line',
+                data: {
+                    labels: generateLast7Days(),
+                    datasets: [{
+                        label: 'Chiffre d\'Affaires (€)',
+                        data: generateRandomData(7, 500, 2000),
+                        borderColor: '#dc2626',
+                        backgroundColor: 'rgba(220, 38, 38, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+            
+            // Graphique commandes par heure
+            const ordersByHourCtx = document.getElementById('ordersByHourChart').getContext('2d');
+            charts.ordersByHour = new Chart(ordersByHourCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['12h', '13h', '14h', '19h', '20h', '21h', '22h'],
+                    datasets: [{
+                        label: 'Commandes',
+                        data: [15, 42, 18, 25, 48, 32, 12],
+                        backgroundColor: [
+                            'rgba(22, 163, 74, 0.7)',
+                            'rgba(22, 163, 74, 0.7)',
+                            'rgba(22, 163, 74, 0.7)',
+                            'rgba(245, 158, 11, 0.7)',
+                            'rgba(245, 158, 11, 0.7)',
+                            'rgba(245, 158, 11, 0.7)',
+                            'rgba(220, 38, 38, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgb(22, 163, 74)',
+                            'rgb(22, 163, 74)',
+                            'rgb(22, 163, 74)',
+                            'rgb(245, 158, 11)',
+                            'rgb(245, 158, 11)',
+                            'rgb(245, 158, 11)',
+                            'rgb(220, 38, 38)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Nombre de commandes'
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Graphique top plats
+            const topDishesCtx = document.getElementById('topDishesChart').getContext('2d');
+            charts.topDishes = new Chart(topDishesCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Burger Maison', 'Pizza Margherita', 'Pasta Carbonara', 'Salade César', 'Fondant Chocolat'],
+                    datasets: [{
+                        data: [85, 72, 65, 42, 58],
+                        backgroundColor: [
+                            '#dc2626',
+                            '#f59e0b',
+                            '#16a34a',
+                            '#3b82f6',
+                            '#8b5cf6'
+                        ],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+            
+            // Graphique occupation tables
+            const tableOccupancyCtx = document.getElementById('tableOccupancyChart').getContext('2d');
+            charts.tableOccupancy = new Chart(tableOccupancyCtx, {
+                type: 'radar',
+                data: {
+                    labels: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'],
+                    datasets: [
+                        {
+                            label: 'Midi',
+                            data: [45, 50, 55, 60, 75, 85, 40],
+                            borderColor: '#f59e0b',
+                            backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                            fill: true
+                        },
+                        {
+                            label: 'Soir',
+                            data: [60, 65, 70, 85, 95, 98, 65],
+                            borderColor: '#dc2626',
+                            backgroundColor: 'rgba(220, 38, 38, 0.1)',
+                            fill: true
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: {
+                                callback: function(value) {
+                                    return value + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Graphique coûts vs revenus
+            const costRevenueCtx = document.getElementById('costRevenueChart').getContext('2d');
+            charts.costRevenue = new Chart(costRevenueCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Viandes', 'Légumes', 'Boissons', 'Épicerie', 'Personnel'],
+                    datasets: [
+                        {
+                            label: 'Revenus',
+                            data: [1200, 450, 800, 350, 0],
+                            backgroundColor: 'rgba(22, 163, 74, 0.7)'
+                        },
+                        {
+                            label: 'Coûts',
+                            data: [480, 120, 200, 105, 2500],
+                            backgroundColor: 'rgba(220, 38, 38, 0.7)'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Montant (€)'
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Graphique tendance CA
+            const revenueTrendCtx = document.getElementById('revenueTrendChart').getContext('2d');
+            charts.revenueTrend = new Chart(revenueTrendCtx, {
+                type: 'line',
+                data: {
+                    labels: ['J-6', 'J-5', 'J-4', 'J-3', 'J-2', 'J-1', 'Aujourd\'hui'],
+                    datasets: [{
+                        label: 'CA (€)',
+                        data: [1250, 1320, 1410, 1280, 1550, 1620, 1745],
+                        borderColor: '#16a34a',
+                        backgroundColor: 'transparent',
+                        borderWidth: 2,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+            
+            // Graphique tendance coûts
+            const costTrendCtx = document.getElementById('costTrendChart').getContext('2d');
+            charts.costTrend = new Chart(costTrendCtx, {
+                type: 'line',
+                data: {
+                    labels: ['J-6', 'J-5', 'J-4', 'J-3', 'J-2', 'J-1', 'Aujourd\'hui'],
+                    datasets: [{
+                        label: 'Coûts (€)',
+                        data: [520, 480, 510, 495, 580, 610, 645],
+                        borderColor: '#dc2626',
+                        backgroundColor: 'transparent',
+                        borderWidth: 2,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+        }
+        
+        function generateLast7Days() {
+            const days = [];
+            for (let i = 6; i >= 0; i--) {
+                const date = new Date();
+                date.setDate(date.getDate() - i);
+                days.push(date.toLocaleDateString('fr-FR', { weekday: 'short' }));
+            }
+            return days;
+        }
+        
+        function generateRandomData(count, min, max) {
+            const data = [];
+            for (let i = 0; i < count; i++) {
+                data.push(Math.floor(Math.random() * (max - min + 1)) + min);
+            }
+            return data;
+        }
+        
+        function setTimeRange(range) {
+            currentTimeRange = range;
+            
+            // Mettre à jour les boutons actifs
+            document.querySelectorAll('.time-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            // Mettre à jour les dates
+            const today = new Date();
+            const fromInput = document.getElementById('dateFrom');
+            const toInput = document.getElementById('dateTo');
+            
+            let fromDate = new Date();
+            
+            switch(range) {
+                case 'today':
+                    fromDate = today;
+                    break;
+                case 'week':
+                    fromDate.setDate(today.getDate() - 7);
+                    break;
+                case 'month':
+                    fromDate.setMonth(today.getMonth() - 1);
+                    break;
+                case 'year':
+                    fromDate.setFullYear(today.getFullYear() - 1);
+                    break;
+            }
+            
+            fromInput.value = fromDate.toISOString().split('T')[0];
+            toInput.value = today.toISOString().split('T')[0];
+            
+            updateCharts();
+        }
+        
+        function updateCharts() {
+            // Simulation de mise à jour des données
+            if (charts.revenue) {
+                charts.revenue.data.datasets[0].data = generateRandomData(7, 500, 2000);
+                charts.revenue.update();
+            }
+            
+            updateStats();
+            generateInsights();
+        }
+        
+        function updateStats() {
+            // Récupérer les données des commandes
+            const orders = JSON.parse(localStorage.getItem('restaurant_orders') || '[]');
+            const today = new Date().toDateString();
+            
+            // Commandes d'aujourd'hui
+            const todayOrders = orders.filter(order => 
+                new Date(order.timestamp).toDateString() === today
+            );
+            
+            // CA d'aujourd'hui
+            const todayRevenue = todayOrders.reduce((sum, order) => sum + order.total, 0);
+            
+            // Panier moyen
+            const avgCart = todayOrders.length > 0 ? todayRevenue / todayOrders.length : 0;
+            
+            // Occupation (simulée)
+            const occupancy = 75; // Pourcentage
+            
+            // Mettre à jour les KPI
+            document.getElementById('kpiRevenue').textContent = todayRevenue.toFixed(2) + ' €';
+            document.getElementById('kpiOrders').textContent = todayOrders.length;
+            document.getElementById('kpiAvgCart').textContent = avgCart.toFixed(2) + ' €';
+            document.getElementById('kpiOccupancy').textContent = occupancy + '%';
+            
+            // Mettre à jour la période affichée
+            const fromDate = new Date(document.getElementById('dateFrom').value);
+            const toDate = new Date(document.getElementById('dateTo').value);
+            
+            const periodText = `${fromDate.toLocaleDateString('fr-FR')} au ${toDate.toLocaleDateString('fr-FR')}`;
+            document.getElementById('currentPeriod').textContent = periodText;
+            
+            // Mettre à jour les listes top
+            updateTopLists();
+        }
+        
+        function updateTopLists() {
+            // Performances par serveur
+            const serverPerformance = [
+                { name: 'Jean', orders: 24, revenue: 1250.50 },
+                { name: 'Marie', orders: 28, revenue: 1420.75 },
+                { name: 'Pierre', orders: 22, revenue: 1180.25 },
+                { name: 'Sophie', orders: 26, revenue: 1350.00 }
+            ];
+            
+            const serverList = document.getElementById('serverPerformance');
+            serverList.innerHTML = serverPerformance.map((server, index) => `
+                <div class="top-item">
+                    <div>
+                        <span class="rank">${index + 1}.</span>
+                        ${server.name}
+                    </div>
+                    <div>
+                        <span>${server.orders} cmd</span>
+                        <span style="margin-left: 1rem; color: var(--primary);">
+                            ${server.revenue.toFixed(2)} €
+                        </span>
+                    </div>
+                </div>
+            `).join('');
+            
+            // Plats les plus rentables
+            const profitableDishes = [
+                { name: 'Burger Maison', profit: 8.30, sales: 85 },
+                { name: 'Pizza Margherita', profit: 6.80, sales: 72 },
+                { name: 'Vin Rouge', profit: 3.20, sales: 45 },
+                { name: 'Fondant Chocolat', profit: 4.50, sales: 58 },
+                { name: 'Pasta Carbonara', profit: 7.10, sales: 65 }
+            ];
+            
+            const profitableList = document.getElementById('topProfitableDishes');
+            profitableList.innerHTML = profitableDishes.map((dish, index) => `
+                <div class="top-item">
+                    <div>
+                        <span class="rank">${index + 1}.</span>
+                        ${dish.name}
+                    </div>
+                    <div>
+                        <span class="trend-indicator trend-up">▲</span>
+                        <span style="color: var(--secondary);">
+                            ${dish.profit.toFixed(2)} €/unit
+                        </span>
+                    </div>
+                </div>
+            `).join('');
+            
+            // Heures de pointe
+            const peakHours = [
+                { hour: '20h-21h', orders: 48, occupancy: '95%' },
+                { hour: '19h-20h', orders: 25, occupancy: '85%' },
+                { hour: '13h-14h', orders: 42, occupancy: '90%' },
+                { hour: '21h-22h', orders: 32, occupancy: '75%' },
+                { hour: '12h-13h', orders: 15, occupancy: '45%' }
+            ];
+            
+            const peakList = document.getElementById('peakHours');
+            peakList.innerHTML = peakHours.map((hour, index) => `
+                <div class="top-item">
+                    <div>
+                        <span class="rank">${index + 1}.</span>
+                        ${hour.hour}
+                    </div>
+                    <div>
+                        <span>${hour.orders} cmd</span>
+                        <span style="margin-left: 1rem; color: var(--accent);">
+                            ${hour.occupancy}
+                        </span>
+                    </div>
+                </div>
+            `).join('');
+            
+            // Articles moins vendus
+            const lowSelling = [
+                { name: 'Soupe à l\'oignon', sales: 38, trend: 'stable' },
+                { name: 'Salade Verte', sales: 25, trend: 'down' },
+                { name: 'Tiramisu', sales: 49, trend: 'up' },
+                { name: 'Café Spécial', sales: 42, trend: 'stable' },
+                { name: 'Eau Plate', sales: 18, trend: 'down' }
+            ];
+            
+            const lowList = document.getElementById('lowSellingItems');
+            lowList.innerHTML = lowSelling.map((item, index) => {
+                const trendClass = item.trend === 'up' ? 'trend-up' : 
+                                  item.trend === 'down' ? 'trend-down' : 'trend-stable';
+                const trendIcon = item.trend === 'up' ? '▲' : 
+                                 item.trend === 'down' ? '▼' : '●';
+                
+                return `
+                    <div class="top-item">
+                        <div>
+                            <span class="rank">${index + 1}.</span>
+                            ${item.name}
+                        </div>
+                        <div>
+                            <span>${item.sales} ventes</span>
+                            <span class="trend-indicator ${trendClass}" style="margin-left: 0.5rem;">
+                                ${trendIcon}
+                            </span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        function generateInsights() {
+            const insights = [
+                "🔥 Le Burger Maison représente 25% de vos revenus. Pensez à en faire votre plat signature.",
+                "⏰ Les heures de pointe sont 20h-21h (95% d'occupation). Optimisez votre personnel pour cette période.",
+                "📦 Le stock de steak est critique (-45%). Passez commande rapidement.",
+                "💰 Le vin rouge a une marge de 67%. Pensez à le mettre en avant.",
+                "👥 Le serveur Marie génère 15% de CA en plus que la moyenne. Étudiez ses techniques.",
+                "📈 Votre CA a augmenté de 12% cette semaine. Continuez sur cette lancée!",
+                "🌿 La salade verte se vend mal (-18%). Pensez à la retirer du menu ou à la repositionner.",
+                "🎯 Le panier moyen du soir (32€) est 25% plus élevé que le midi. Proposez des formules soir.",
+                "🧹 Les tables mettent en moyenne 15 minutes à être nettoyées. Cela réduit votre taux de rotation.",
+                "📊 Votre coût matière est de 38%, ce qui est excellent. Maintenez ce niveau."
+            ];
+            
+            const container = document.getElementById('insightsContent');
+            container.innerHTML = `
+                <div class="grid grid-2 gap-4">
+                    ${insights.slice(0, 6).map(insight => `
+                        <div class="alert alert-info">
+                            ${insight}
+                        </div>
+                    `).join('')}
+                </div>
+                <div class="mt-4">
+                    <h4>🎯 Recommandations Actions</h4>
+                    <ol class="mt-2" style="padding-left: 1.5rem;">
+                        <li>Commander 10kg de steak haché en urgence</li>
+                        <li>Former les autres serveurs aux techniques de vente de Marie</li>
+                        <li>Créer une formule "Découverte des vins" le soir</li>
+                        <li>Réduire le temps de nettoyage des tables à 10 minutes max</li>
+                        <li>Mettre en avant le Burger Maison comme plat du mois</li>
+                    </ol>
+                </div>
+            `;
+            
+            // Calculer le score de performance
+            const score = 78; // Simulé
+            document.getElementById('performanceScore').textContent = score;
+            
+            const trend = score > 75 ? 'Positive' : score > 50 ? 'Stable' : 'Négative';
+            document.getElementById('performanceTrend').textContent = trend;
+        }
+        
+        function updateLastUpdate() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('fr-FR', { 
+                hour: '2-digit', 
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            document.getElementById('statsLastUpdate').textContent = timeStr;
+        }
+        
+        function generateReport() {
+            alert('Génération du rapport complet...');
+            // À implémenter: génération PDF/Excel
+        }
+        
+        function exportDailyReport() {
+            const data = {
+                date: new Date().toISOString().split('T')[0],
+                revenue: document.getElementById('kpiRevenue').textContent,
+                orders: document.getElementById('kpiOrders').textContent,
+                avgCart: document.getElementById('kpiAvgCart').textContent,
+                occupancy: document.getElementById('kpiOccupancy').textContent
+            };
+            
+            downloadJSON(data, 'rapport_quotidien.json');
+        }
+        
+        function exportFinancialReport() {
+            alert('Export du rapport financier...');
+            // À implémenter
+        }
+        
+        function exportInventoryReport() {
+            alert('Export du rapport inventaire...');
+            // À implémenter
+        }
+        
+        function exportAllData() {
+            const allData = {
+                orders: JSON.parse(localStorage.getItem('restaurant_orders') || '[]'),
+                menu: JSON.parse(localStorage.getItem('restaurant_menu') || '[]'),
+                inventory: JSON.parse(localStorage.getItem('restaurant_inventory') || '[]'),
+                tables: JSON.parse(localStorage.getItem('restaurant_tables') || '[]'),
+                reservations: JSON.parse(localStorage.getItem('restaurant_reservations') || '[]'),
+                exportDate: new Date().toISOString()
+            };
+            
+            downloadJSON(allData, 'donnees_completes_restaurant.json');
+        }
+        
+        function generateCustomReport() {
+            const type = document.getElementById('reportType').value;
+            const format = document.getElementById('reportFormat').value;
+            
+            alert(`Génération du rapport ${type} au format ${format}...`);
+            // À implémenter
+        }
+        
+        function downloadJSON(data, filename) {
+            const dataStr = JSON.stringify(data, null, 2);
+            const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+            
+            const linkElement = document.createElement('a');
+            linkElement.setAttribute('href', dataUri);
+            linkElement.setAttribute('download', filename);
+            linkElement.click();
+            
+            alert('Fichier téléchargé avec succès!');
+        }
+        
+        // Mettre à jour automatiquement toutes les 5 minutes
+        setInterval(() => {
+            updateStats();
+            updateLastUpdate();
+        }, 300000);
+    </script>
+</body>
+</html>
